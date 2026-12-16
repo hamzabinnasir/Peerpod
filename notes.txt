@@ -1,0 +1,24 @@
+DataBase_Password =>peerpod_mobile_app_123
+Project_Name => zaxvion_peerpod
+
+
+__________ ** For Push Notifications ** __________
+expo.dev => aiautomations.hamza@gmail.com
+
+
+____________ ** Pending ** _______________
+##
+# ID + age checks (accredited provider)
+IDV_PROVIDER=mock
+IDV_START_URL=https://provider.example/start?ref={ref}&type={type}
+IDV_WEBHOOK_SECRET=long-random-string-from-provider
+##
+
+The above are remaining which can happen only in production
+
+
+
+** Exception**
+Two parents having children that are friends
+Help in child
+Teacher

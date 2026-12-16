@@ -1,0 +1,26 @@
+{
+  "cli": {
+    "version": ">= 16.0.0"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://staging-api.peerpod.example",
+        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "placeholder",
+        "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": "placeholder"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.peerpod.example",
+        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "placeholder",
+        "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": "placeholder"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
