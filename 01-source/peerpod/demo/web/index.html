@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Peerpod – working demo</title>
+<link rel="icon" href="./favicon.ico">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { overflow: hidden; background: #EEF1F8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0E1A45; }
+  .wrap { height: 100%; display: flex; gap: 36px; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+  .phone { width: 400px; height: min(860px, calc(100vh - 40px)); background: #0E1A45; border-radius: 52px; padding: 12px; box-sizing: border-box; box-shadow: 0 30px 60px rgba(14,26,69,.25); flex-shrink: 0; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 41px; overflow: hidden; background: #fff; display: flex; }
+  #app { border: 0; width: 100%; height: 100%; display: block; }
+  .loading { position: absolute; inset: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 5; text-align: center; padding: 24px; }
+  .loading img { width: 170px; }
+  .loading p { margin: 0; font-weight: 700; }
+  .loading small { color: #5B6482; }
+  .bar { width: 160px; height: 6px; background: #E3E6EF; border-radius: 9px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 10%; background: #8E24AA; transition: width .3s; }
+  .panel { width: 380px; max-height: calc(100vh - 40px); overflow: auto; background: #fff; border-radius: 24px; padding: 24px; box-sizing: border-box; box-shadow: 0 10px 30px rgba(14,26,69,.08); }
+  .panel h1 { font-size: 22px; margin: 0 0 4px; }
+  .panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: #5B6482; margin: 22px 0 10px; }
+  .panel p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: #3B4466; }
+  .who { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .who button { font: inherit; font-size: 14px; font-weight: 700; text-align: left; padding: 10px 12px; border-radius: 14px; border: 2px solid #E3E6EF; background: #fff; color: #0E1A45; cursor: pointer; min-height: 52px; }
+  .who button small { display: block; font-weight: 500; color: #5B6482; font-size: 12px; }
+  .who button[aria-pressed="true"] { border-color: #8E24AA; background: #F3E5F7; }
+  .pw { background: #FFF3DC; border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .pw code { font-weight: 800; font-size: 15px; }
+  .try { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; color: #3B4466; }
+  .try li { margin-bottom: 10px; }
+  .try b { color: #0E1A45; }
+  .try code { background: #F3E5F7; color: #6A1B80; padding: 1px 6px; border-radius: 6px; font-weight: 700; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions button { font: inherit; font-size: 14px; font-weight: 700; padding: 10px 14px; border-radius: 999px; border: 2px solid #0E1A45; background: #fff; color: #0E1A45; cursor: pointer; min-height: 44px; }
+  .note { font-size: 12px !important; color: #5B6482 !important; margin-top: 16px !important; }
+  dialog { border: 0; border-radius: 20px; padding: 0; width: min(560px, 94vw); max-height: 86vh; box-shadow: 0 30px 60px rgba(14,26,69,.3); }
+  dialog::backdrop { background: rgba(14,26,69,.5); }
+  .mail-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #E3E6EF; position: sticky; top: 0; background: #fff; }
+  .mail-head h3 { margin: 0; font-size: 18px; }
+  .mail-list { padding: 8px 20px 20px; overflow: auto; max-height: calc(86vh - 70px); }
+  .mail { border-bottom: 1px solid #E3E6EF; padding: 12px 0; }
+  .mail .to { font-size: 12px; color: #5B6482; }
+  .mail .sub { font-weight: 800; margin: 2px 0 6px; }
+  .mail pre { white-space: pre-wrap; font: inherit; font-size: 13px; color: #3B4466; margin: 0; }
+  .topbar { display: none; }
+  @media (max-width: 860px) {
+    .wrap { padding: 0; gap: 0; flex-direction: column; height: calc(100dvh - 52px); align-items: stretch; justify-content: flex-start; }
+    .phone { width: 100%; height: 100%; border-radius: 0; padding: 0; box-shadow: none; }
+    .screen { border-radius: 0; }
+    .topbar { display: flex; height: 52px; width: 100%; box-sizing: border-box; padding: 6px 10px; gap: 8px; align-items: center; background: #0E1A45; color: #fff; }
+    .topbar label { font-size: 13px; font-weight: 700; }
+    .topbar select { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 8px; border-radius: 10px; border: 0; min-height: 40px; }
+    .topbar button { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 12px; border-radius: 10px; border: 0; background: #FBC02D; color: #0E1A45; min-height: 40px; }
+    .panel { display: none; position: fixed; inset: 52px 0 0 0; max-height: none; border-radius: 0; z-index: 20; box-shadow: none; }
+    .panel.open { display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <label for="whoSelect">Viewing as</label>
+  <select id="whoSelect"></select>
+  <button type="button" id="tipsBtn" aria-expanded="false">Tips</button>
+</div>
+<div class="wrap">
+  <div class="phone">
+    <div class="screen">
+      <iframe id="app" title="Peerpod app" src="./app.html"></iframe>
+      <div class="loading" id="loading">
+        <img src="./demo/logo-stacked.png" alt="Peerpod">
+        <p id="loadingText">Starting the demo…</p>
+        <div class="bar"><i id="loadingBar"></i></div>
+        <small>Setting up a sample school and families in your browser</small>
+      </div>
+    </div>
+  </div>
+  <aside class="panel" id="panel" aria-label="Demo controls">
+    <h1>Peerpod demo</h1>
+    <p>This is the real Peerpod app and server, running in your browser with sample families and a school. Nothing is sent anywhere.</p>
+    <h2>Who are you?</h2>
+    <div class="who" id="who"></div>
+    <div class="pw" style="margin-top:12px">Parent and teacher password: <code>peerpod-demo-1</code></div>
+    <h2>Things to try</h2>
+    <ol class="try">
+      <li><b>Mia:</b> open the chat with Jake and send <code>stfu</code>. Her messages stop until a parent checks it.</li>
+      <li><b>Sarah (parent):</b> see the alert, then Family › <b>Reviewed – unlock</b> to let Mia chat again.</li>
+      <li><b>Mia:</b> send <code>go back to your own country</code>. It's blocked before Jake sees it, both parents are alerted, and Mia is paused for the safety team. Press <b>Start again</b> to reset.</li>
+      <li><b>Mia:</b> send <code>it's all your fault</code>. Nothing is sent; she's asked to think again first.</li>
+      <li><b>Mia:</b> send <code>ur worthless</code>. Put-downs are never delivered.</li>
+      <li><b>Jake:</b> send <code>where do you live?</code> or <code>add me on snap</code>. It's never delivered, and both families are told. Keep going and Jake's account needs an age re-check.</li>
+      <li><b>Mia:</b> send <code>bzkt</code> (a made-up abbreviation). It's delivered, and Sarah is told about the new word.</li>
+      <li><b>Mia:</b> Learn tab: do the volcano quiz and hand in the poster.</li>
+      <li><b>Ms Nguyen (teacher):</b> 6B › Volcano poster › mark Jake's work.</li>
+      <li><b>Sarah:</b> approve Leo's friend request, and pay for the museum excursion in the School tab.</li>
+    </ol>
+    <h2>Behind the scenes</h2>
+    <div class="actions">
+      <button type="button" id="mailBtn">Emails sent</button>
+      <button type="button" id="resetBtn">Start again</button>
+    </div>
+    <p class="note">Face ID works on a real phone. In the browser, the parent types their password instead. Payments are simulated.</p>
+  </aside>
+</div>
+<dialog id="mailDlg" aria-labelledby="mailTitle">
+  <div class="mail-head"><h3 id="mailTitle">Emails Peerpod sent</h3><button type="button" class="actions" id="mailClose" style="font:inherit;font-weight:700;border:0;background:none;cursor:pointer;min-height:44px">Close</button></div>
+  <div class="mail-list" id="mailList"></div>
+</dialog>
+<script>
+  // The app asks window.__peerpodDemo for its server; it is filled in once the module below loads.
+  (function () {
+    var resolveHost;
+    var host = new Promise(function (r) { resolveHost = r; });
+    window.__peerpodDemo = {
+      ready: host.then(function (h) { return h.ready; }),
+      fetch: function (u, i) { return host.then(function (h) { return h.fetch(u, i); }); },
+      subscribe: function (t, f) { return host.then(function (h) { return h.subscribe(t, f); }); },
+      _resolve: function (h) { resolveHost(h); }
+    };
+  })();
+</script>
+<script type="module">
+  import * as S from './demo/peerpod-demo-server.js';
+  const steps = ['Starting the database…', 'Creating families…', 'Setting up the school…', 'Adding homework and the school shop…', 'Adding the Learning Library…', 'Starting some chats…', 'Ready'];
+  const text = document.getElementById('loadingText'), bar = document.getElementById('loadingBar');
+  const progress = (s) => { text.textContent = s; const i = steps.indexOf(s); if (i >= 0) bar.style.width = Math.round(((i + 1) / steps.length) * 100) + '%'; };
+  // PGlite's data files, packed in one zip. The published artifact points this at its uploaded copy.
+  const DB_FILES = { zipUrl: './demo/pglite-files.zip' };
+  const ready = S.startDemo(progress, DB_FILES).then((acc) => {
+    document.getElementById('loading').remove();
+    return { ...acc, start: { role: 'parent', token: acc.sarah } };
+  }, (e) => { text.textContent = 'The demo could not start in this browser.'; console.error(e); throw e; });
+  window.__peerpodDemo._resolve({ ready, fetch: S.demoFetch, subscribe: S.subscribe });
+
+  const people = [
+    { id: 'sarah', role: 'parent', name: 'Sarah', note: "Mia's mum (parent)" },
+    { id: 'mia', role: 'child', name: 'Mia, 11', note: 'Child' },
+    { id: 'jake', role: 'child', name: 'Jake, 12', note: "Mia's friend" },
+    { id: 'linh', role: 'teacher', name: 'Ms Nguyen', note: 'Teacher, 6B' },
+  ];
+  const who = document.getElementById('who'), sel = document.getElementById('whoSelect');
+  const pick = async (p) => {
+    const acc = await ready;
+    document.getElementById('app').contentWindow.__peerpodSwitch?.(p.role, acc[p.id]);
+    who.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === p.id)));
+    sel.value = p.id;
+  };
+  for (const p of people) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.id = p.id; b.setAttribute('aria-pressed', String(p.id === 'sarah'));
+    b.innerHTML = `${p.name}<small>${p.note}</small>`;
+    b.onclick = () => pick(p);
+    who.appendChild(b);
+    const o = document.createElement('option'); o.value = p.id; o.textContent = `${p.name} (${p.note})`; sel.appendChild(o);
+  }
+  sel.onchange = () => pick(people.find((p) => p.id === sel.value));
+
+  const panel = document.getElementById('panel'), tipsBtn = document.getElementById('tipsBtn');
+  tipsBtn.onclick = () => { const open = panel.classList.toggle('open'); tipsBtn.setAttribute('aria-expanded', String(open)); tipsBtn.textContent = open ? 'Close' : 'Tips'; };
+
+  const dlg = document.getElementById('mailDlg'), list = document.getElementById('mailList');
+  document.getElementById('mailBtn').onclick = async () => {
+    await ready;
+    const rows = await S.emails();
+    list.replaceChildren(...rows.map((m) => {
+      const d = document.createElement('div'); d.className = 'mail';
+      const to = document.createElement('div'); to.className = 'to'; to.textContent = 'To: ' + m.to_address;
+      const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = m.subject;
+      const body = document.createElement('pre'); body.textContent = m.body;
+      d.append(to, sub, body); return d;
+    }));
+    dlg.showModal();
+  };
+  document.getElementById('mailClose').onclick = () => dlg.close();
+  document.getElementById('resetBtn').onclick = () => location.reload();
+</script>
+</body>
+</html>

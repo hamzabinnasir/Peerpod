@@ -1,0 +1,5 @@
+{
+  "name": "peerpod-shared",
+  "private": true,
+  "type": "module"
+}

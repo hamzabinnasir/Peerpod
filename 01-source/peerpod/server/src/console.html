@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Peerpod Safety Console</title>
+<style>
+  :root { --ink:#0E1A45; --soft:#5B6482; --line:#E3E6EF; --bg:#F7F8FC; --blue:#0A7CF0; --bad:#D32F2F; --warn:#C77700; --good:#1E9E5A; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--ink); color:#fff; padding: 14px 20px; display:flex; gap:16px; align-items:center; }
+  header h1 { font-size: 17px; margin:0; flex:1; }
+  header button { background: transparent; color:#fff; border:1px solid #fff5; }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px; }
+  nav { display:flex; gap:8px; margin-bottom:16px; flex-wrap: wrap; }
+  button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background: var(--blue); color:#fff; border-color: var(--blue); }
+  button.danger { background: var(--bad); color:#fff; border-color: var(--bad); }
+  button.on { background: var(--ink); color:#fff; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap: wrap; }
+  .pill { font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; background: var(--line); }
+  .critical, .high { background:#FDE7E7; color: var(--bad); } .medium { background:#FFF3DC; color: var(--warn); } .support { background:#F3E5F7; color:#8E24AA; }
+  .overdue { color: var(--bad); font-weight: 700; }
+  .msg { background: var(--bg); border-radius: 8px; padding: 10px; margin: 8px 0; white-space: pre-wrap; }
+  input, textarea, select { font: inherit; padding: 8px; border:1px solid var(--line); border-radius:8px; width: 100%; }
+  .row input, .row select { width: auto; }
+  table.results { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  table.results td, table.results th { border-top: 1px solid var(--line); padding: 5px 8px; text-align: left; font-size: 13px; vertical-align: top; }
+  .muted { color: var(--soft); font-size: 13px; }
+  #login { max-width: 360px; margin: 80px auto; }
+  img.flag { max-width: 240px; filter: blur(18px); cursor: pointer; border-radius: 8px; } img.flag.show { filter: none; }
+</style>
+</head>
+<body>
+<header><h1>Peerpod Safety Console</h1><button id="logout" hidden>Sign out</button></header>
+<main>
+  <div id="login" class="card">
+    <h2>Sign in</h2>
+    <p><input id="email" type="email" placeholder="Email"></p>
+    <p><input id="pw" type="password" placeholder="Password"></p>
+    <p><button class="primary" id="go">Sign in</button></p>
+    <p class="muted" id="lerr"></p>
+  </div>
+  <div id="app" hidden>
+    <nav>
+      <button data-tab="cases" class="on">Review queue</button>
+      <button data-tab="closed">Closed cases</button>
+      <button data-tab="teachers">Teachers</button>
+      <button data-tab="schools">Schools &amp; shops</button>
+      <button data-tab="partners">Partners &amp; offers</button>
+      <button data-tab="schooladmins">School admins &amp; imports</button>
+      <button data-tab="terms">New words</button>
+      <button id="jobs">Run jobs now</button>
+    </nav>
+    <div id="view"></div>
+  </div>
+</main>
+<script>
+let token = sessionStorage.getItem('pp_admin');
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { signOut(); throw new Error('Signed out'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || r.status);
+  return j;
+}
+function signOut() { token = null; sessionStorage.removeItem('pp_admin'); show(); }
+function show() { $('#login').hidden = !!token; $('#app').hidden = !token; $('#logout').hidden = !token; if (token) tab('cases'); }
+$('#go').onclick = async () => {
+  const r = await fetch('/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: $('#email').value, password: $('#pw').value }) });
+  const j = await r.json();
+  if (!r.ok) return ($('#lerr').textContent = j.message);
+  token = j.token; sessionStorage.setItem('pp_admin', token); show();
+};
+$('#logout').onclick = signOut;
+$('#jobs').onclick = async () => alert(JSON.stringify(await api('POST', '/admin/jobs/run')));
+document.querySelectorAll('nav [data-tab]').forEach((b) => (b.onclick = () => tab(b.dataset.tab)));
+
+async function tab(name) {
+  document.querySelectorAll('nav [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  const v = $('#view');
+  v.innerHTML = '<p class="muted">Loading…</p>';
+  if (name === 'teachers') return teachers(v);
+  if (name === 'schools') return schools(v);
+  if (name === 'partners') return partners(v);
+  if (name === 'schooladmins') return schoolAdmins(v);
+  if (name === 'terms') return terms(v);
+  const cases = await api('GET', '/admin/cases' + (name === 'closed' ? '?status=closed' : ''));
+  if (!cases.length) return (v.innerHTML = '<div class="card">Nothing here. 🎉</div>');
+  v.innerHTML = cases.map((c) => `
+    <div class="card">
+      <div class="row"><span class="pill ${esc(c.tier)}">${esc(c.tier)}</span><strong>${esc(c.category)}</strong>
+        <span class="muted">· ${esc(c.subject_type)} <b>${esc(c.subject_name)}</b> · ${c.source === 'report' ? 'reported by a user' : 'auto-detected'}</span></div>
+      <div class="muted ${c.overdue ? 'overdue' : ''}">Due ${new Date(c.due_by).toLocaleString('en-AU')}${c.overdue ? ' · OVERDUE' : ''}</div>
+      ${c.body ? `<div class="msg">${esc(c.body)}</div>` : ''}
+      ${c.image_key && c.category !== 'Known child abuse material' ? `<img class="flag" data-case="${c.id}" alt="Flagged photo (click to reveal)">` : ''}
+      ${c.category === 'Known child abuse material' ? '<p class="overdue">Hash match to known abuse material. Do not view. Preserve and report to the ACCCE / police now.</p>' : ''}
+      ${c.notes ? `<p class="muted">Notes: ${esc(c.notes)}</p>` : ''}
+      ${c.status === 'open' ? `<div class="row"><input placeholder="Notes (optional)" id="n-${c.id}" style="flex:1">
+        <button class="danger" onclick="resolve('${c.id}','confirm')">Confirm breach</button>
+        <button onclick="resolve('${c.id}','dismiss')">Dismiss & restore</button></div>` : `<p class="muted">${esc(c.status)} ${c.resolved_at ? new Date(c.resolved_at).toLocaleString('en-AU') : ''}</p>`}
+    </div>`).join('');
+  // Load flagged photos with the auth header, blurred until clicked.
+  v.querySelectorAll('img.flag').forEach(async (img) => {
+    const r = await fetch('/admin/media/' + img.dataset.case, { headers: { authorization: 'Bearer ' + token } });
+    if (r.ok) img.src = URL.createObjectURL(await r.blob());
+    img.onclick = () => img.classList.toggle('show');
+  });
+}
+async function resolve(id, decision) {
+  const notes = document.getElementById('n-' + id).value || undefined;
+  await api('POST', `/admin/cases/${id}/resolve`, { decision, notes });
+  tab('cases');
+}
+async function teachers(v) {
+  const list = await api('GET', '/admin/teachers');
+  v.innerHTML = list.map((t) => `
+    <div class="card">
+      <div class="row"><strong>${esc(t.name)}</strong><span class="pill">${esc(t.status)}</span></div>
+      <div class="muted">${esc(t.email)} · ${esc(t.school_name)} · registration ${esc(t.registration_state)} ${esc(t.registration_number)} · school contact ${esc(t.school_contact_email)}</div>
+      <p class="muted">Before approving: check the number on the ${esc(t.registration_state)} teacher register and get the school's reply.</p>
+      <div class="row">
+        ${t.status !== 'approved' ? `<button class="primary" onclick="teacher('${t.id}','approve')">Approve</button>` : ''}
+        ${t.status === 'pending' ? `<button onclick="teacher('${t.id}','reject')">Reject</button>` : ''}
+        ${t.status === 'approved' ? `<button class="danger" onclick="teacher('${t.id}','suspend')">Suspend</button>` : ''}
+        ${t.status === 'approved' ? `<button onclick="shopManager('${t.id}', ${!t.can_manage_shop})">${t.can_manage_shop ? 'Remove shop access' : 'Make shop manager'}</button>` : ''}
+        ${t.can_manage_shop ? '<span class="pill">Shop manager</span>' : ''}
+      </div>
+    </div>`).join('') || '<div class="card">No teachers yet.</div>';
+}
+async function teacher(id, decision) { await api('POST', `/admin/teachers/${id}`, { decision }); tab('teachers'); }
+async function shopManager(id, enabled) { await api('POST', `/admin/teachers/${id}/shop-manager`, { enabled }); tab('teachers'); }
+async function schools(v) {
+  const list = await api('GET', '/admin/schools');
+  v.innerHTML = list.map((s) => `
+    <div class="card">
+      <div class="row"><strong>${esc(s.name)}</strong><span class="pill">${s.shop_enabled ? 'Shop on' : 'Shop off'}</span><span class="pill">${s.pass_stripe_fees ? 'School pays Stripe fees' : 'Platform pays Stripe fees'}</span><span class="muted">${s.teachers} teacher(s)</span></div>
+      <p class="muted">Only switch the shop on once the school has confirmed in writing, given its ABN, and connected its own Stripe account (money goes straight to the school).</p>
+      <div class="row">
+        <input id="abn-${s.id}" placeholder="ABN (11 digits)" value="${esc(s.abn)}" style="flex:1">
+        <input id="acct-${s.id}" placeholder="Stripe account acct_..." value="${esc(s.stripe_account_id)}" style="flex:1">
+        <button onclick="saveSchool('${s.id}')">Save</button>
+        <button onclick="saveSchool('${s.id}', undefined, ${!s.pass_stripe_fees})">${s.pass_stripe_fees ? 'Platform pays fees' : 'Charge fees to school'}</button>
+        <button class="${s.shop_enabled ? '' : 'primary'}" onclick="saveSchool('${s.id}', ${!s.shop_enabled})">${s.shop_enabled ? 'Turn shop off' : 'Turn shop on'}</button>
+      </div>
+      <p class="muted" id="err-${s.id}"></p>
+    </div>`).join('') || '<div class="card">Schools appear here when their first teacher is approved.</div>';
+}
+async function saveSchool(id, shopEnabled, passStripeFees) {
+  const body = {};
+  const abn = document.getElementById('abn-' + id).value.replace(/\s/g, '');
+  const acct = document.getElementById('acct-' + id).value.trim();
+  if (abn) body.abn = abn;
+  if (acct) body.stripeAccountId = acct;
+  if (shopEnabled !== undefined) body.shopEnabled = shopEnabled;
+  if (passStripeFees !== undefined) body.passStripeFees = passStripeFees;
+  try { await api('PATCH', `/admin/schools/${id}`, body); tab('schools'); } catch (e) { document.getElementById('err-' + id).textContent = e.message; }
+}
+const ACTIONS = [['allow', 'Fine'], ['rethink', 'Think again'], ['mask', 'Hide (swear)'], ['hold', 'Stop: parent review'], ['block', 'Block: suspend']];
+async function terms(v) {
+  const { queue, rules } = await api('GET', '/admin/terms');
+  const buttons = (t) => ACTIONS.map(([a, label]) => `<button class="${a === 'block' ? 'danger' : a === 'allow' ? '' : 'primary'}" onclick="decideTerm('${esc(t)}','${a}')">${label}</button>`).join('');
+  v.innerHTML = `
+    <div class="card"><p class="muted">Abbreviations kids used that aren't on any list yet. The messages were delivered and the sender's parent was told.
+      Look the word up, decide, and it applies to every message from now on.</p>
+      <div class="row"><input id="newTerm" placeholder="Add a word yourself, e.g. ugh" style="flex:1"></div>
+      <div class="row">${ACTIONS.map(([a, label]) => `<button onclick="decideTerm(document.getElementById('newTerm').value,'${a}')">${label}</button>`).join('')}</div>
+      <p class="muted" id="termErr"></p></div>
+    ${queue.map((t) => `<div class="card"><div class="row"><strong style="font-size:18px">${esc(t.term)}</strong>
+      <span class="muted">used ${t.times_seen} time(s) by ${t.children_count} child(ren) · last ${new Date(t.last_seen).toLocaleString('en-AU')}</span></div>
+      ${t.example ? `<div class="msg">${esc(t.example)}</div>` : ''}<div class="row">${buttons(t.term)}</div></div>`).join('') || '<div class="card">No new words waiting. 🎉</div>'}
+    <h3>Decided</h3>
+    ${rules.map((r) => `<div class="card row"><strong>${esc(r.term)}</strong><span class="pill">${esc((ACTIONS.find((a) => a[0] === r.action) || [, r.action])[1])}</span>
+      <span class="muted">${esc(r.category || '')}</span><button onclick="undoTerm('${esc(r.term)}')">Remove rule</button></div>`).join('') || '<p class="muted">None yet.</p>'}`;
+}
+async function decideTerm(term, action) {
+  try { await api('POST', '/admin/terms', { term, action }); tab('terms'); } catch (e) { document.getElementById('termErr').textContent = e.message; }
+}
+async function undoTerm(term) { await api('DELETE', '/admin/terms/' + encodeURIComponent(term)); tab('terms'); }
+async function partners(v) {
+  const [pubs, libs, offs, wait] = await Promise.all([api('GET', '/admin/publishers'), api('GET', '/admin/library'), api('GET', '/admin/offers'), api('GET', '/admin/waitlist')]);
+  const pubOpts = pubs.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.plan)})</option>`).join('');
+  v.innerHTML = `
+    <div class="card"><h3>Publishers</h3>
+      <div class="row" style="margin-bottom:8px">
+        <input id="pName" placeholder="Publisher name" style="flex:1">
+        <input id="pAbn" placeholder="ABN (11 digits)" style="flex:1">
+        <input id="pEmail" placeholder="Contact email" style="flex:1">
+        <select id="pPlan"><option value="starter">Starter (1/mo)</option><option value="growth">Growth (3/mo)</option><option value="school_partner">School Partner (3/mo)</option></select>
+        <button class="primary" onclick="addPub()">Add publisher</button>
+      </div>
+      <p class="muted" id="pErr"></p>
+      ${pubs.map((p) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)">
+        <strong>${esc(p.name)}</strong><span class="pill">${esc(p.plan)}</span><span class="muted">ABN ${esc(p.abn)} · ${esc(p.contact_email)}</span>
+        <span class="pill">${p.verified_at ? 'Verified' : 'Unverified'}</span>
+        ${!p.verified_at ? `<button class="primary" onclick="verifyPub('${p.id}')">Verify</button>` : ''}
+      </div>`).join('') || '<p class="muted">No publishers yet.</p>'}
+    </div>
+    <div class="card"><h3>Learning Library</h3>
+      <div class="row" style="margin-bottom:8px">
+        <select id="lPub">${pubOpts}</select>
+        <input id="lTitle" placeholder="Title" style="flex:1">
+        <input id="lSubj" placeholder="Subject" style="flex:1">
+        <input id="lYear" placeholder="Year level" style="width:110px">
+        <input id="lFmt" placeholder="Format (eBook/Print)" style="width:140px">
+        <input id="lPrice" placeholder="Price cents" style="width:100px">
+        <button class="primary" onclick="addLib()">Add resource</button>
+      </div>
+      <p class="muted" id="lErr"></p>
+      ${libs.map((l) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)">
+        <strong>${esc(l.emoji)} ${esc(l.title)}</strong><span class="muted">${esc(l.publisher_name)} · ${esc(l.subject)} · ${esc(l.year_level)} · $${(l.price_cents/100).toFixed(2)}</span>
+        <span class="pill">${l.approved ? 'Approved' : 'Pending'}</span>
+        ${!l.approved ? `<button class="primary" onclick="approveLib('${l.id}')">Approve</button>` : ''}
+      </div>`).join('') || '<p class="muted">No library resources yet.</p>'}
+    </div>
+    <div class="card"><h3>Learning Offers</h3>
+      <div class="row" style="margin-bottom:8px">
+        <select id="oPub">${pubOpts}</select>
+        <input id="oTitle" placeholder="Offer title" style="flex:1">
+        <select id="oRole"><option value="parent">Parents</option><option value="teacher">Teachers</option></select>
+        <input id="oYear" placeholder="Year (1-12, optional)" style="width:140px">
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <textarea id="oBody" placeholder="Offer message (sent by Peerpod with one-click unsubscribe)" rows="2" style="flex:1"></textarea>
+        <button class="primary" onclick="addOffer()">Create offer</button>
+      </div>
+      <p class="muted" id="oErr"></p>
+      ${offs.map((o) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)">
+        <strong>${esc(o.title)}</strong><span class="pill">${esc(o.audience_role)}</span>
+        <span class="muted">${esc(o.publisher_name)} · ${o.audience_year || 'All years'} · delivered ${o.delivered}, opened ${o.opened}</span>
+        ${!o.sent_at ? `<button class="primary" onclick="sendOffer('${o.id}')">Send now</button>` : `<span class="pill">Sent</span>`}
+      </div>`).join('') || '<p class="muted">No offers yet.</p>'}
+    </div>
+    <div class="card"><h3>Website Waitlist (${wait.length})</h3>
+      ${wait.map((w) => `<div class="row" style="padding:4px 0;border-top:1px solid var(--line)">
+        <strong>${esc(w.email)}</strong><span class="pill">${w.marketing_consent ? 'Consent recorded' : 'No consent'}</span>
+        <span class="muted">${new Date(w.created_at).toLocaleString('en-AU')}</span>
+      </div>`).join('') || '<p class="muted">No waitlist signups yet.</p>'}
+    </div>`;
+}
+async function addPub() {
+  try {
+    await api('POST', '/admin/publishers', { name: $('#pName').value, abn: $('#pAbn').value.replace(/\s/g,''), contactEmail: $('#pEmail').value, plan: $('#pPlan').value, verified: true });
+    tab('partners');
+  } catch (e) { $('#pErr').textContent = e.message; }
+}
+async function verifyPub(id) { await api('POST', `/admin/publishers/${id}/verify`); tab('partners'); }
+async function addLib() {
+  try {
+    await api('POST', '/admin/library', { publisherId: $('#lPub').value, title: $('#lTitle').value, subject: $('#lSubj').value, yearLevel: $('#lYear').value, format: $('#lFmt').value, priceCents: Number($('#lPrice').value || 0), approved: true });
+    tab('partners');
+  } catch (e) { $('#lErr').textContent = e.message; }
+}
+async function approveLib(id) { await api('POST', `/admin/library/${id}/approve`); tab('partners'); }
+async function addOffer() {
+  try {
+    const yr = $('#oYear').value.trim();
+    await api('POST', '/admin/offers', { publisherId: $('#oPub').value, title: $('#oTitle').value, body: $('#oBody').value, audienceRole: $('#oRole').value, ...(yr ? { audienceYear: Number(yr) } : {}) });
+    tab('partners');
+  } catch (e) { $('#oErr').textContent = e.message; }
+}
+async function sendOffer(id) {
+  try { const r = await api('POST', `/admin/offers/${id}/send`); alert('Delivered to ' + r.delivered + ' recipient(s).'); tab('partners'); } catch (e) { $('#oErr').textContent = e.message; }
+}
+async function schoolAdmins(v) {
+  const [admins, schools] = await Promise.all([api('GET', '/admin/school-admins'), api('GET', '/admin/schools')]);
+  const schoolOpts = schools.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  const importPanel = (kind, title, help, placeholder) => `
+    <div class="card"><h3>${title}</h3>
+      <p class="muted">${help}</p>
+      <p><textarea id="csv-${kind}" rows="7" placeholder="${esc(placeholder)}" style="font-family: ui-monospace, monospace; font-size: 13px;"></textarea></p>
+      <div class="row"><button class="primary" onclick="runImport('${kind}')">Import ${kind}</button></div>
+      <p class="muted" id="impErr-${kind}"></p>
+      <div id="impOut-${kind}"></div>
+    </div>`;
+  v.innerHTML = `
+    <div class="card"><h3>School administrators</h3>
+      <p class="muted">A school administrator approves that school's teachers and runs bulk imports for that school only. Disabling an account signs them out immediately. Passwords must be at least 10 characters; share the password with the school securely and ask them to keep it private.</p>
+      <div class="row" style="margin-bottom:8px">
+        <select id="saSchool" style="flex:1">${schoolOpts}</select>
+        <input id="saName" placeholder="Full name" style="flex:1">
+        <input id="saEmail" type="email" placeholder="Email" style="flex:1">
+        <input id="saPw" type="password" placeholder="Password (10+ characters)" style="flex:1">
+        <button class="primary" onclick="addSchoolAdmin()">Create school admin</button>
+      </div>
+      <p class="muted" id="saErr"></p>
+      ${admins.map((a) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)">
+        <strong>${esc(a.name)}</strong><span class="pill">${a.active ? 'Active' : 'Disabled'}</span>
+        <span class="muted">${esc(a.email)} · ${esc(a.school_name)} · created ${new Date(a.created_at).toLocaleDateString('en-AU')}</span>
+        <button class="${a.active ? 'danger' : 'primary'}" onclick="toggleSchoolAdmin('${a.id}', ${!a.active})">${a.active ? 'Disable' : 'Re-enable'}</button>
+      </div>`).join('') || '<p class="muted">No school administrators yet. Schools appear in the list once their first teacher is approved.</p>'}
+    </div>
+    ${importPanel('classrooms', 'Bulk import: classrooms',
+      'Columns: teacher_email, class_name, year_level, subject. The teacher must already be approved. Existing classes are reported with their join code, not duplicated. Up to 500 rows including the header.',
+      'teacher_email,class_name,year_level,subject\njane@school.edu.au,5B Maths,Year 5,Mathematics')}
+    ${importPanel('students', 'Bulk import: students into classes',
+      'Columns: parent_email, child_first_name, date_of_birth (YYYY-MM-DD), class_join_code. Parents and children are never created by import: the parent must have signed up and added the child first. Up to 500 rows including the header.',
+      'parent_email,child_first_name,date_of_birth,class_join_code\nparent@example.com,Mia,2014-03-02,K7PM3Q')}`;
+}
+async function addSchoolAdmin() {
+  try {
+    await api('POST', '/admin/school-admins', { schoolId: $('#saSchool').value, name: $('#saName').value, email: $('#saEmail').value, password: $('#saPw').value });
+    tab('schooladmins');
+  } catch (e) { $('#saErr').textContent = e.message; }
+}
+async function toggleSchoolAdmin(id, active) {
+  try { await api('PATCH', `/admin/school-admins/${id}`, { active }); tab('schooladmins'); }
+  catch (e) { $('#saErr').textContent = e.message; }
+}
+async function runImport(kind) {
+  const err = document.getElementById('impErr-' + kind);
+  const out = document.getElementById('impOut-' + kind);
+  err.textContent = '';
+  out.innerHTML = '<p class="muted">Importing...</p>';
+  try {
+    const r = await api('POST', '/admin/import/' + kind, { csv: document.getElementById('csv-' + kind).value });
+    out.innerHTML = `
+      <div class="row"><span class="pill">${r.total} rows</span><span class="pill">${r.ok} ok</span>${r.failed ? `<span class="pill critical">${r.failed} failed</span>` : ''}</div>
+      <table class="results"><tr><th>Row</th><th>Status</th><th>Detail</th></tr>
+      ${r.results.map((x) => `<tr><td>${x.row}</td><td>${esc(x.status)}</td><td>${x.error ? esc(x.error) : x.joinCode ? 'Join code ' + esc(x.joinCode) : ''}</td></tr>`).join('')}
+      </table>`;
+  } catch (e) { out.innerHTML = ''; err.textContent = e.message; }
+}
+show();</script>
+</body>
+</html>

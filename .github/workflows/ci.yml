@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'peerpod/**']
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: peerpod_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: 01-source/peerpod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            01-source/peerpod/package-lock.json
+            01-source/peerpod/server/package-lock.json
+      - name: Install app dependencies
+        run: npm ci
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: 01-source/peerpod/server
+      - name: App typecheck
+        run: npm run typecheck
+      - name: App lint
+        run: npm run lint
+      - name: Moderation tests
+        run: npm test
+      - name: Server typecheck
+        run: npm run typecheck
+        working-directory: 01-source/peerpod/server
+      - name: Server tests
+        run: npm test
+        working-directory: 01-source/peerpod/server
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/peerpod_test
+          STORAGE_DIR: /tmp/peerpod-test-storage
+      - name: Dependency audit (server, fail on high+)
+        run: npm audit --audit-level=high
+        working-directory: 01-source/peerpod/server

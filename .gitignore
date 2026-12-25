@@ -1,0 +1,64 @@
+# Secrets, environment & signing credentials (never commit)
+DataBase_Password*.txt
+.env
+.env.*
+!.env.example
+google-services.json
+GoogleService-Info.plist
+secrets/
+/For_push_notification/
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# Database backups & local uploaded media (keep storage/.gitkeep)
+backups/
+*.dump
+01-source/peerpod/server/storage/*
+!01-source/peerpod/server/storage/.gitkeep
+
+# Dependencies, build outputs & generated native folders
+node_modules/
+.expo/
+dist/
+dist-web/
+web-build/
+*.tsbuildinfo
+*.apk
+*.aab
+*.ipa
+coverage/
+01-source/peerpod/ios/
+01-source/peerpod/android/
+01-source/peerpod/server/android/
+01-source/peerpod/server/app.json
+.gradle/
+.kotlin/
+.cxx/
+
+# Temporary scratch scripts & personal notes
+01-source/peerpod/_apply.js
+01-source/peerpod/_edits_*.js
+01-source/peerpod/_emoji_scan.js
+01-source/peerpod/_redesign.js
+notes.txt
+peerPod_Pending.txt
+
+# OS, IDE, logs & Office temp lock files
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
+*.bak
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.vscode/
+.idea/
+*.iml

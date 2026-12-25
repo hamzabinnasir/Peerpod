@@ -1,0 +1,1 @@
+{"name":"peerpod-demo-server","private":true,"type":"module","devDependencies":{"@electric-sql/pglite":"^0.6.1","@noble/hashes":"^2.4.0","buffer":"^6.0.3","esbuild":"^0.24.2"}}

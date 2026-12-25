@@ -1,0 +1,78 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+dist-web/
+web-build/
+expo-env.d.ts
+coverage/
+
+# Native & store binaries
+.kotlin/
+.gradle/
+.cxx/
+*.orig.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.apk
+*.aab
+*.ipa
+
+# Metro
+.metro-health-check*
+
+# debug & logs
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# OS, IDE & temp files
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+.vscode/
+.idea/
+*.iml
+
+# local env files & push credentials
+.env
+.env.*
+!.env.example
+/server/old_env.env
+google-services.json
+GoogleService-Info.plist
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+/server/android
+/server/app.json
+
+secrets/*
+
+# server build, backups & uploaded media (keep storage/.gitkeep)
+/server/dist/
+/server/storage/*
+!/server/storage/.gitkeep
+backups/
+*.dump
+
+# temporary scratch scripts
+/_apply.js
+/_edits_*.js
+/_emoji_scan.js
+/_redesign.js
