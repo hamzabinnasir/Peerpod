@@ -1,14 +1,71 @@
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { config } from '../config.ts';
 
-// Photos are kept on local disk here. For production on several servers,
-// swap these three functions for S3 (Sydney region) or similar.
+// Photos upload to Cloudinary when CLOUDINARY_* credentials are configured,
+// returning the HTTPS secure_url stored in the database (`image_key`).
+// Without Cloudinary credentials (e.g. automated tests / local disk dev),
+// photos fall back to local storageDir.
 
 const root = () => resolve(config.storageDir);
 
+export function cloudinaryConfigured(): boolean {
+  return Boolean(config.cloudinary.cloudName && config.cloudinary.apiKey && config.cloudinary.apiSecret);
+}
+
+function isRemoteImageUrl(key: string): boolean {
+  return /^https:\/\/res\.cloudinary\.com\//i.test(key);
+}
+
+function signCloudinary(params: Record<string, string>, apiSecret: string): string {
+  const toSign = Object.keys(params)
+    .sort()
+    .map((k) => `${k}=${params[k]}`)
+    .join('&');
+  return createHash('sha1').update(`${toSign}${apiSecret}`).digest('hex');
+}
+
+function extractCloudinaryPublicId(url: string): string | null {
+  try {
+    const { pathname } = new URL(url);
+    const match = pathname.match(/\/image\/upload\/(?:v\d+\/)?(.+?)\.[a-z0-9]+$/i);
+    return match ? decodeURIComponent(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function uploadToCloudinary(bytes: Buffer, ext: 'jpg' | 'png'): Promise<string> {
+  const { cloudName, apiKey, apiSecret, folder } = config.cloudinary;
+  const publicId = randomUUID();
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = signCloudinary({ folder, public_id: publicId, timestamp }, apiSecret);
+
+  const form = new FormData();
+  form.set('file', new Blob([new Uint8Array(bytes)], { type: ext === 'png' ? 'image/png' : 'image/jpeg' }), `${publicId}.${ext}`);
+  form.set('api_key', apiKey);
+  form.set('timestamp', timestamp);
+  form.set('folder', folder);
+  form.set('public_id', publicId);
+  form.set('signature', signature);
+
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+    method: 'POST',
+    body: form,
+    signal: AbortSignal.timeout(20_000),
+  });
+  const body = (await res.json()) as { secure_url?: string; error?: { message?: string } };
+  if (!res.ok || !body.secure_url) {
+    throw new Error(`Cloudinary upload failed: ${body.error?.message ?? res.status}`);
+  }
+  return body.secure_url;
+}
+
 export async function saveImage(bytes: Buffer, ext: 'jpg' | 'png'): Promise<string> {
+  if (cloudinaryConfigured()) {
+    return uploadToCloudinary(bytes, ext);
+  }
   await mkdir(root(), { recursive: true });
   const key = `${randomUUID()}.${ext}`;
   await writeFile(join(root(), key), bytes);
@@ -16,11 +73,31 @@ export async function saveImage(bytes: Buffer, ext: 'jpg' | 'png'): Promise<stri
 }
 
 export async function readImage(key: string): Promise<Buffer> {
+  if (isRemoteImageUrl(key)) {
+    const res = await fetch(key, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`Failed reading remote image (${res.status})`);
+    return Buffer.from(await res.arrayBuffer());
+  }
   if (!/^[0-9a-f-]{36}\.(jpg|png)$/.test(key)) throw new Error('bad key');
   return readFile(join(root(), key));
 }
 
 export async function deleteImage(key: string) {
+  if (isRemoteImageUrl(key)) {
+    if (!cloudinaryConfigured()) return;
+    const publicId = extractCloudinaryPublicId(key);
+    if (!publicId) return;
+    const { cloudName, apiKey, apiSecret } = config.cloudinary;
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = signCloudinary({ public_id: publicId, timestamp }, apiSecret);
+    const form = new URLSearchParams({ public_id: publicId, api_key: apiKey, timestamp, signature });
+    await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => {});
+    return;
+  }
   if (!/^[0-9a-f-]{36}\.(jpg|png)$/.test(key)) return;
   await unlink(join(root(), key)).catch(() => {});
 }

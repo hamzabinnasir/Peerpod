@@ -44,22 +44,25 @@ export function IconBadge({ name, size = 40, tone = 'blue' }: { name: IconName; 
 // Phones send the sign-in header with the image request. Browsers can't, so on
 // the web the photo is fetched first and shown from memory.
 export function AuthImage({ path, style, resizeMode = 'cover' }: { path: string; style: ImageStyle; resizeMode?: 'cover' | 'contain' }) {
-  const [uri, setUri] = React.useState<string | null>(Platform.OS === 'web' ? null : API_URL + path);
+  const isRemote = /^https?:\/\//i.test(path);
+  const [webUri, setWebUri] = React.useState<string | null>(null);
   React.useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (isRemote || Platform.OS !== 'web') return;
     let url: string | null = null;
     let alive = true;
     apiFetch(API_URL + path, { headers: authHeader() })
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => {
-        if (b && alive) setUri((url = URL.createObjectURL(b)));
+        if (b && alive) setWebUri((url = URL.createObjectURL(b)));
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [path]);
+  }, [isRemote, path]);
+  if (isRemote) return <Image source={{ uri: path }} style={style} resizeMode={resizeMode} />;
+  const uri = Platform.OS === 'web' ? webUri : API_URL + path;
   if (!uri) return <View style={[style, { backgroundColor: colors.line }]} />;
   return <Image source={Platform.OS === 'web' ? { uri } : { uri, headers: authHeader() }} style={style} resizeMode={resizeMode} />;
 }

@@ -3,6 +3,7 @@ import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
 import { config } from './config.ts';
 import { one } from './db.ts';
 import { errorHandler } from './http.ts';
+import { cloudinaryConfigured } from './providers/storage.ts';
 import { admin } from './routes/admin.ts';
 import { chats } from './routes/chats.ts';
 import { classroom } from './routes/classroom.ts';
@@ -58,11 +59,13 @@ export function buildApp() {
     } catch {
       db = 'down';
     }
-    let storage = 'ok';
-    try {
-      accessSync(config.storageDir, constants.W_OK);
-    } catch {
-      storage = 'unwritable';
+    let storage = cloudinaryConfigured() ? 'cloudinary' : 'ok';
+    if (!cloudinaryConfigured()) {
+      try {
+        accessSync(config.storageDir, constants.W_OK);
+      } catch {
+        storage = 'unwritable';
+      }
     }
     res.status(db === 'up' ? 200 : 503).json({
       ok: db === 'up',

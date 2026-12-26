@@ -138,7 +138,7 @@ classroom.get(
   h(async (req) => {
     const post = await ownPost(me(req), parse(uuid, req.params.id));
     const rows = await q(
-      `SELECT c.first_name, c.avatar, s.id, s.body, s.image_key IS NOT NULL AS has_photo, s.auto_score, s.status, s.mark, s.feedback, s.submitted_at, s.returned_at
+      `SELECT c.first_name, c.avatar, s.id, s.body, s.image_key IS NOT NULL AS has_photo, CASE WHEN s.image_key LIKE 'http%' THEN s.image_key END AS image_url, s.auto_score, s.status, s.mark, s.feedback, s.submitted_at, s.returned_at
          FROM class_enrolments e JOIN children c ON c.id = e.child_id
          LEFT JOIN submissions s ON s.post_id = $1 AND s.child_id = e.child_id
         WHERE e.class_id = $2 ORDER BY s.submitted_at NULLS LAST, c.first_name`,

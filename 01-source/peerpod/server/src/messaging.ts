@@ -34,7 +34,8 @@ export function messageView(m: MessageRow & { sender_name?: string }, viewer: Se
   const mine = m.sender_type === viewer.type && m.sender_id === viewer.id;
   const base = { id: m.id, chatId: m.chat_id, mine, senderName: m.sender_name ?? null, senderType: m.sender_type, state: m.state, createdAt: m.created_at };
   if (m.state === 'blocked') return { ...base, kind: m.image_key ? 'photo' : 'text', body: null, imageUrl: null };
-  return { ...base, kind: m.image_key ? 'photo' : 'text', body: m.body, imageUrl: m.image_key ? `/media/${m.image_key}` : null };
+  const imageUrl = !m.image_key ? null : /^https?:\/\//i.test(m.image_key) ? m.image_key : `/media/${m.image_key}`;
+  return { ...base, kind: m.image_key ? 'photo' : 'text', body: m.body, imageUrl };
 }
 
 function imageResult(v: ImageVerdict): ModerationResult {

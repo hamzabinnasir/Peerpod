@@ -92,6 +92,12 @@ export const config = {
   },
 
   storageDir: env.STORAGE_DIR ?? './storage',
+  cloudinary: {
+    cloudName: (env.CLOUDINARY_CLOUD_NAME ?? '').trim(),
+    apiKey: (env.CLOUDINARY_API_KEY ?? '').trim(),
+    apiSecret: (env.CLOUDINARY_API_SECRET ?? '').trim(),
+    folder: (env.CLOUDINARY_FOLDER ?? 'peerpod').trim() || 'peerpod',
+  },
   maxImageBytes: 5 * 1024 * 1024,
 
   subscriptions: {
@@ -115,6 +121,11 @@ export const config = {
 
 if (config.idv.provider === 'veriff' && (!config.idv.veriff.apiKey || !config.idv.veriff.sharedSecret)) {
   throw new Error('Missing required setting VERIFF_API_KEY / VERIFF_SHARED_SECRET for IDV_PROVIDER=veriff');
+}
+
+const cloudinarySet = [config.cloudinary.cloudName, config.cloudinary.apiKey, config.cloudinary.apiSecret].filter(Boolean).length;
+if (cloudinarySet > 0 && cloudinarySet < 3) {
+  throw new Error('Missing required setting CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET');
 }
 
 if (isProd) {

@@ -338,7 +338,7 @@ function HandIns({ postId, onBack }: { postId: string; onBack: () => void }) {
               <Body>{marking.body}</Body>
             </Card>
           )}
-          {marking.has_photo && <AuthImage path={`/submissions/${marking.id}/image`} style={{ width: '100%', height: 300, borderRadius: 12, marginBottom: space(3), backgroundColor: colors.line }} resizeMode="contain" />}
+          {marking.has_photo && <AuthImage path={marking.image_url ?? `/submissions/${marking.id}/image`} style={{ width: '100%', height: 300, borderRadius: 12, marginBottom: space(3), backgroundColor: colors.line }} resizeMode="contain" />}
           <Field label={p.max_mark ? `Mark (out of ${p.max_mark})` : 'Mark (optional)'} value={mark} onChangeText={setMark} placeholder={p.max_mark ? `e.g. 8/${p.max_mark}` : 'e.g. B+'} />
           <Field label="Feedback for the student" value={feedback} onChangeText={setFeedback} multiline style={{ minHeight: 90, textAlignVertical: 'top' }} />
           <Body soft style={{ fontSize: 12, marginBottom: space(3) }}>The student and their parents will see this. Classmates never do.</Body>
