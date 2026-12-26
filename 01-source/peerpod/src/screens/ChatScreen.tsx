@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, 
 import * as ImagePicker from 'expo-image-picker';
 import { ApiError, del, get, patch, post } from '../api/client';
 import { useRealtime } from '../api/session';
-import { AuthImage, Button, ErrorText, Field, Header, Pill } from '../components/ui';
+import { AuthImage, Button, ErrorText, Field, Header, Icon, Pill } from '../components/ui';
 import { colors, radius, space } from '../lib/theme';
 
 export interface ChatSummary {
@@ -241,6 +241,7 @@ export default function ChatScreen({ chat, onBack, viewer, timeLimitReached = fa
           <TextInput
             value={draft}
             onChangeText={setDraft}
+            accessibilityLabel="Message"
             placeholder="Message"
             placeholderTextColor={colors.inkSoft}
             onSubmitEditing={sendText}
@@ -398,6 +399,31 @@ function Bubble({ m, group, onReport, reported }: { m: Msg; group: boolean; onRe
           )}
         </Pressable>
         {m.state === 'masked' && <Text style={{ fontSize: 11, color: colors.warn, marginTop: 3, textAlign: m.mine ? 'right' : 'left', marginHorizontal: 8 }}>{m.mine ? 'Some words were hidden' : 'Some words were hidden. Sender warned.'}</Text>}
+        {onReport && !reported && (
+          <Pressable
+            onPress={onReport}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={m.senderName ? `Report message from ${m.senderName}` : 'Report this message'}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              alignSelf: 'flex-start',
+              marginTop: 4,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: radius.pill,
+              backgroundColor: '#fff',
+              borderWidth: 1,
+              borderColor: colors.line,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Icon name="flag-outline" size={13} color={colors.bad} />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.bad }}>Report</Text>
+          </Pressable>
+        )}
         {reported && <Text style={{ fontSize: 11, color: colors.good, marginTop: 3, marginHorizontal: 8 }}>Reported. A grown-up on our safety team will look at it.</Text>}
       </View>
       {m.state === 'support' && (

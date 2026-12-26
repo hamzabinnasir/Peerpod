@@ -200,15 +200,16 @@ function ChildCard({ child, reload, tick }: { child: ParentMe['children'][number
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar emoji={child.avatar} size={50} />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontWeight: '800', fontSize: 18, color: colors.ink }}>{child.first_name}</Text>
-          <Text style={{ color: colors.inkSoft, fontSize: 13 }}>
-            Age {new Date().getFullYear() - child.birth_year} · {ov.data ? `${ov.data.warnings30d} warning(s) in 30 days` : '…'}
-            {ov.data?.usage ? ` · ${ov.data.usage.minsUsed}/${ov.data.usage.limitMins}m today` : ''}
-          </Text>
         </View>
         {statusPill}
       </View>
+      <Text style={{ color: colors.inkSoft, fontSize: 13, lineHeight: 19, marginTop: space(2) }}>
+        Age {new Date().getFullYear() - child.birth_year}
+        {ov.data ? ` · ${ov.data.warnings30d} warning(s) in 30 days` : ' · Loading activity'}
+        {ov.data?.usage ? ` · ${ov.data.usage.minsUsed}/${ov.data.usage.limitMins}m today` : ''}
+      </Text>
       <Text style={{ color: colors.inkSoft, fontSize: 11, marginTop: 4 }}>Account status only; this does not show whether {child.first_name} is online.</Text>
 
       {holds.data && holds.data.length > 0 && (

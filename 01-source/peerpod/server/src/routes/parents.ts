@@ -5,7 +5,7 @@ import { audit, bad, checkPassword, createSession, endAllSessions, endSession, f
 import { config } from '../config.ts';
 import { one, q, tx } from '../db.ts';
 import { h, parse, email, password, hhmm, uuid } from '../http.ts';
-import { queueEmail } from '../mailer.ts';
+import { deliverEmailNow, queueEmail } from '../mailer.ts';
 import { startCheck } from '../providers/idv.ts';
 import { isValidExpoPushToken, registerPushToken, removePushToken } from '../providers/push.ts';
 import { deleteImage } from '../providers/storage.ts';
@@ -26,7 +26,8 @@ async function ownChild(parentId: string, childId: string) {
 async function sendEmailCode(parentId: string, to: string) {
   const code = newDigits(6);
   await q(`UPDATE parents SET email_code_hash = $2, email_code_expires = now() + interval '30 minutes' WHERE id = $1`, [parentId, sha256(code)]);
-  await queueEmail(to, 'Your Peerpod verification code', `Your Peerpod code is ${code}. It expires in 30 minutes.\n\nIf you didn't sign up for Peerpod, ignore this email.`, 'account');
+  const mailId = await queueEmail(to, 'Your Peerpod verification code', `Your Peerpod code is ${code}. It expires in 30 minutes.\n\nIf you didn't sign up for Peerpod, ignore this email.`, 'account');
+  return deliverEmailNow(mailId);
 }
 
 // ---------- Sign up / sign in ----------
@@ -44,9 +45,14 @@ parents.post(
       `INSERT INTO parents (email, password_hash, name, mobile, timezone, offers_opt_in, offers_opt_in_at) VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $6 THEN now() END) RETURNING id`,
       [b.email, await hashPassword(b.password), b.name, b.mobile, b.timezone, b.offersOptIn],
     );
-    await sendEmailCode(p!.id, b.email);
+    const mail = await sendEmailCode(p!.id, b.email);
     await audit('parent', p!.id, 'register', { offersOptIn: b.offersOptIn });
-    return { token: await createSession('parent', p!.id), parentId: p!.id };
+    return {
+      token: await createSession('parent', p!.id),
+      parentId: p!.id,
+      emailSent: mail.sent,
+      ...(mail.sent ? {} : { emailWarning: "We created your account, but couldn't deliver the email right now. Check the server's email settings and tap Send a new code." }),
+    };
   }),
 );
 
@@ -94,7 +100,11 @@ parents.post(
   rateLimit(3, 15 * 60_000),
   h(async (req) => {
     const p = await one<{ email: string }>(`SELECT email FROM parents WHERE id = $1`, [me(req)]);
-    await sendEmailCode(me(req), p!.email);
+    const mail = await sendEmailCode(me(req), p!.email);
+    if (!mail.sent) {
+      throw new HttpError(502, 'email_delivery_failed', "We couldn't send the verification email right now. Please check the server's email settings or try again.");
+    }
+    return { sent: true, mode: mail.mode };
   }),
 );
 
@@ -117,7 +127,20 @@ parents.get(
     );
     const subscription = await one(`SELECT plan, status, expires_at FROM subscriptions WHERE parent_id = $1`, [me(req)]);
     const unread = await one<{ n: number }>(`SELECT count(*)::int AS n FROM alerts WHERE parent_id = $1 AND read_at IS NULL`, [me(req)]);
-    return { parent: p, children, subscription: subscription ?? null, planActive: await familyIsActive(me(req)), unreadAlerts: unread!.n };
+    const latestMail = p && !p.email_verified_at
+      ? await one<{ sent_at: string | null; last_error: string | null }>(
+          `SELECT sent_at, last_error FROM email_outbox WHERE to_address = $1 AND category = 'account' ORDER BY created_at DESC LIMIT 1`,
+          [p.email],
+        )
+      : null;
+    const emailDeliveryStatus = !p || p.email_verified_at
+      ? 'sent'
+      : latestMail?.sent_at
+        ? 'sent'
+        : latestMail?.last_error
+          ? 'failed'
+          : 'pending';
+    return { parent: p ? { ...p, emailDeliveryStatus } : null, children, subscription: subscription ?? null, planActive: await familyIsActive(me(req)), unreadAlerts: unread!.n };
   }),
 );
 

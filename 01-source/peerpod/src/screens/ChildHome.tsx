@@ -193,6 +193,7 @@ function HoldSteps({ tick }: { tick: number }) {
               value={sorry}
               onChangeText={setSorry}
               multiline
+              accessibilityLabel={`Say sorry to ${h.recipient}`}
               placeholder={`Sorry ${h.recipient}, …`}
               placeholderTextColor={colors.inkSoft}
               style={{ minHeight: 80, backgroundColor: '#fff', borderRadius: 10, padding: 10, fontSize: 15, color: colors.ink, textAlignVertical: 'top' }}
@@ -314,6 +315,10 @@ function Help({ onSignOut }: { onSignOut: () => void }) {
     <View style={{ flex: 1 }}>
       <Header title="Help" />
       <Scroll>
+        <Card style={{ backgroundColor: colors.badSoft, borderColor: colors.badSoft }}>
+          <Text style={{ fontWeight: '800', color: colors.bad, fontSize: 16 }}>In danger right now? Call 000.</Text>
+          <Button title="Call 000" kind="danger" onPress={() => Linking.openURL('tel:000')} style={{ marginTop: space(2) }} />
+        </Card>
         <Card style={{ backgroundColor: colors.purpleSoft, borderColor: colors.purpleSoft }}>
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Need to talk to someone?</Text>
           <Body style={{ marginVertical: space(2) }}>Kids Helpline is free and open 24/7. Call 1800 55 1800 or chat online.</Body>
@@ -347,6 +352,7 @@ function Help({ onSignOut }: { onSignOut: () => void }) {
             onChangeText={setDetails}
             multiline
             maxLength={1000}
+            accessibilityLabel="Tell us what happened"
             placeholder="Tell us what happened..."
             placeholderTextColor={colors.inkSoft}
             style={{ minHeight: 90, marginTop: space(2), backgroundColor: '#fff', borderRadius: 10, padding: 10, fontSize: 15, color: colors.ink, textAlignVertical: 'top', borderWidth: 1, borderColor: colors.line }}
@@ -368,13 +374,9 @@ function Help({ onSignOut }: { onSignOut: () => void }) {
             />
           )}
         </Card>
-        <Card style={{ backgroundColor: colors.badSoft, borderColor: colors.badSoft }}>
-          <Text style={{ fontWeight: '800', color: colors.bad, fontSize: 16 }}>In danger right now? Call 000.</Text>
-          <Button title="Call 000" kind="danger" onPress={() => Linking.openURL('tel:000')} style={{ marginTop: space(2) }} />
-        </Card>
         <Card>
           <Label>Something made you feel bad?</Label>
-          <Body>Press and hold the message, and it&apos;s reported. A grown-up on our safety team will look at it, and your parent will be told.</Body>
+          <Body>Tap Report under a message (or press and hold it), and it&apos;s reported. A grown-up on our safety team will look at it, and your parent will be told.</Body>
         </Card>
         <Card>
           <Label>Staying safe</Label>

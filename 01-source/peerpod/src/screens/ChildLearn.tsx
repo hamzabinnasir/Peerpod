@@ -162,6 +162,7 @@ function HandIn({ post: p, onDone }: { post: any; onDone: () => void }) {
           value={text}
           onChangeText={setText}
           multiline
+          accessibilityLabel="Your answer"
           placeholder="Type your work here…"
           placeholderTextColor={colors.inkSoft}
           style={{ minHeight: 160, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.sm, backgroundColor: '#fff', padding: 12, fontSize: 16, color: colors.ink, textAlignVertical: 'top', marginBottom: space(4) }}

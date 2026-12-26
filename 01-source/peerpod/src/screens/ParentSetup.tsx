@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 import { patch, post } from '../api/client';
 import { Body, Button, Card, ErrorText, Field, Label, Pill, Scroll, Steps, Title, useAction } from '../components/ui';
@@ -7,7 +7,7 @@ import { AVATARS, PlanId, PLANS, RENEWAL_REMINDER_DAYS, TRIAL_DAYS } from '../li
 import { colors, radius, space } from '../lib/theme';
 
 export interface ParentMe {
-  parent: { id: string; name: string; email: string; mobile: string; email_verified_at: string | null; idv_status: string; idv_ref: string | null; offers_opt_in: boolean };
+  parent: { id: string; name: string; email: string; mobile: string; email_verified_at: string | null; emailDeliveryStatus?: 'sent' | 'pending' | 'failed'; idv_status: string; idv_ref: string | null; offers_opt_in: boolean };
   children: {
     id: string;
     first_name: string;
@@ -44,7 +44,7 @@ export default function ParentSetup({ me, reload, onSignOut }: { me: ParentMe; r
   return (
     <Scroll>
       <Steps step={step} total={5} />
-      {step === 1 && <EmailStep email={me.parent.email} reload={reload} />}
+      {step === 1 && <EmailStep email={me.parent.email} emailDeliveryStatus={me.parent.emailDeliveryStatus} reload={reload} />}
       {step === 2 && <IdStep status={me.parent.idv_status} reload={reload} />}
       {step === 3 && <AddChild reload={reload} />}
       {step === 4 && <AgeCheck child={me.children.find((c) => c.age_check_status !== 'passed')!} reload={reload} />}
@@ -54,20 +54,53 @@ export default function ParentSetup({ me, reload, onSignOut }: { me: ParentMe; r
   );
 }
 
-function EmailStep({ email, reload }: { email: string; reload: () => Promise<void> }) {
+function EmailStep({ email, emailDeliveryStatus, reload }: { email: string; emailDeliveryStatus?: 'sent' | 'pending' | 'failed'; reload: () => Promise<void> }) {
   const [code, setCode] = useState('');
   const a = useAction();
-  const [resent, setResent] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [sentNotice, setSentNotice] = useState(false);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const resend = () =>
+    a.run(async () => {
+      setSentNotice(false);
+      await post('/parent/resend-email-code');
+      setCooldown(30);
+      setSentNotice(true);
+      await reload();
+    });
+
   return (
     <>
       <Title>Check your email</Title>
       <Body soft style={{ marginBottom: space(5) }}>
-        We sent a 6-digit code to {email}.
+        {emailDeliveryStatus === 'failed'
+          ? `We generated a 6-digit code for ${email}, but couldn't deliver the email yet.`
+          : `We sent a 6-digit code to ${email}.`}
       </Body>
-      <Field label="Code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} style={{ fontSize: 24, letterSpacing: 6, textAlign: 'center' }} />
+      {emailDeliveryStatus === 'failed' && !a.error && (
+        <ErrorText>The verification email could not be sent right now. Check the server&apos;s email settings, then tap Send a new code.</ErrorText>
+      )}
+      <Field label="Verification code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} placeholder="6-digit code" style={{ fontSize: 24, letterSpacing: 6, textAlign: 'center' }} />
+      {sentNotice && (
+        <Body style={{ color: colors.good, fontWeight: '700', marginBottom: space(3) }}>
+          A new verification code was sent to {email}.
+        </Body>
+      )}
       <ErrorText>{a.error}</ErrorText>
       <Button title="Confirm email" disabled={code.length !== 6 || a.busy} onPress={() => a.run(async () => { await post('/parent/verify-email', { code }); await reload(); })} />
-      <Button title={resent ? 'Code sent again' : 'Send a new code'} kind="ghost" disabled={resent} onPress={() => a.run(async () => { await post('/parent/resend-email-code'); setResent(true); })} style={{ marginTop: space(2) }} />
+      <Button
+        title={a.busy ? 'Sending…' : cooldown > 0 ? `Send a new code (${cooldown}s)` : 'Send a new code'}
+        kind="ghost"
+        disabled={cooldown > 0 || a.busy}
+        onPress={resend}
+        style={{ marginTop: space(2) }}
+      />
     </>
   );
 }

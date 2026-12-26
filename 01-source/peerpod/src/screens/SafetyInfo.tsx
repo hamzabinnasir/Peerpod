@@ -30,7 +30,7 @@ export default function SafetyInfo({ onBack, first = 'parents' }: { onBack: () =
           </Pressable>
         ))}
       </View>
-      <Scroll>
+      <Scroll resetKey={tab}>
         <Text style={{ fontSize: 20, fontWeight: '900', color: colors.ink }}>{a.title}</Text>
         <Body soft style={{ marginBottom: space(2) }}>{a.intro}</Body>
         {a.items.map((it) => (

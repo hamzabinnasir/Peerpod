@@ -29,9 +29,45 @@ export default function TeacherHome({ onSignOut }: { onSignOut: () => void }) {
       <Header
         title={area === 'shop' ? 'School shop' : 'My classes'}
         right={
-          <View style={{ flexDirection: 'row', gap: 14 }}>
-            <Text onPress={() => setSafety(true)} accessibilityRole="button" style={{ color: colors.blue, fontWeight: '700' }}>Safety</Text>
-            <Text onPress={onSignOut} accessibilityRole="button" style={{ color: colors.blue, fontWeight: '700' }}>Sign out</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            <Pressable
+              onPress={() => setSafety(true)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Safety"
+              style={({ pressed }) => ({
+                minHeight: 44,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderRadius: radius.pill,
+                backgroundColor: colors.blueSoft,
+                justifyContent: 'center',
+                alignItems: 'center',
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Text style={{ color: colors.blue, fontWeight: '700', fontSize: 14 }}>Safety</Text>
+            </Pressable>
+            <Pressable
+              onPress={onSignOut}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Sign out"
+              style={({ pressed }) => ({
+                minHeight: 44,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderRadius: radius.pill,
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.line,
+                justifyContent: 'center',
+                alignItems: 'center',
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Text style={{ color: colors.ink, fontWeight: '700', fontSize: 14 }}>Sign out</Text>
+            </Pressable>
           </View>
         }
       />
@@ -188,13 +224,13 @@ function ClassDetail({ id, onBack, onChat }: { id: string; onBack: () => void; o
               <Label>Questions (marked automatically)</Label>
               {questions.map((q, i) => (
                 <View key={i} style={{ backgroundColor: colors.bg, borderRadius: 12, padding: space(3), marginBottom: space(3) }}>
-                  <TextInput value={q.question} onChangeText={(v) => setQ(i, { question: v })} placeholder={`Question ${i + 1}`} placeholderTextColor={colors.inkSoft} style={{ backgroundColor: '#fff', borderRadius: 8, padding: 10, fontSize: 15, color: colors.ink, marginBottom: 8, borderWidth: 1, borderColor: colors.line }} />
+                  <TextInput value={q.question} onChangeText={(v) => setQ(i, { question: v })} accessibilityLabel={`Question ${i + 1}`} placeholder={`Question ${i + 1}`} placeholderTextColor={colors.inkSoft} style={{ backgroundColor: '#fff', borderRadius: 8, padding: 10, fontSize: 15, color: colors.ink, marginBottom: 8, borderWidth: 1, borderColor: colors.line }} />
                   {q.options.map((o, j) => (
                     <View key={j} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                       <Pressable onPress={() => setQ(i, { answer: j })} accessibilityLabel="Mark as the right answer" style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: q.answer === j ? colors.good : colors.line, backgroundColor: q.answer === j ? colors.good : '#fff', alignItems: 'center', justifyContent: 'center' }}>
                         {q.answer === j && <Text style={{ color: '#fff', fontWeight: '800' }}>✓</Text>}
                       </Pressable>
-                      <TextInput value={o} onChangeText={(v) => setQ(i, { options: q.options.map((x, k) => (k === j ? v : x)) })} placeholder={`Option ${j + 1}`} placeholderTextColor={colors.inkSoft} style={{ flex: 1, minWidth: 0, backgroundColor: '#fff', borderRadius: 8, padding: 9, fontSize: 14, color: colors.ink, borderWidth: 1, borderColor: colors.line }} />
+                      <TextInput value={o} onChangeText={(v) => setQ(i, { options: q.options.map((x, k) => (k === j ? v : x)) })} accessibilityLabel={`Question ${i + 1} option ${j + 1}`} placeholder={`Option ${j + 1}`} placeholderTextColor={colors.inkSoft} style={{ flex: 1, minWidth: 0, backgroundColor: '#fff', borderRadius: 8, padding: 9, fontSize: 14, color: colors.ink, borderWidth: 1, borderColor: colors.line }} />
                     </View>
                   ))}
                   <View style={{ flexDirection: 'row', gap: 12 }}>

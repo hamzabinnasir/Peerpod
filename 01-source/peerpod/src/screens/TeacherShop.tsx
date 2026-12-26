@@ -46,7 +46,8 @@ export default function TeacherShop() {
   });
 
   if (!d.data) return <Scroll><ErrorText>{d.error}</ErrorText></Scroll>;
-  const { school, items, orders, classes, coupons = [] } = d.data;
+  const { school, items, orders, classes, coupons = [], paymentsLive = false } = d.data;
+  const livePayments = Boolean(school.payments_ready && paymentsLive);
   const open = orders.filter((o: any) => ['paid', 'ready', 'out_for_delivery'].includes(o.status));
   const deliveryFeeValue = deliveryFeeInput ?? ((school.delivery_fee_cents ?? 0) / 100).toFixed(2);
 
@@ -122,16 +123,26 @@ export default function TeacherShop() {
       <Card>
         <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 16 }}>{school.name}</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-          <Pill text={school.shop_enabled ? 'Shop open' : 'Shop closed'} tone={school.shop_enabled ? 'good' : 'grey'} />
-          <Pill text={school.payments_ready ? 'Payments connected' : 'Payments not connected'} tone={school.payments_ready ? 'good' : 'warn'} />
+          <Pill
+            text={!school.shop_enabled ? 'Shop closed' : livePayments ? 'Shop open' : paymentsLive ? 'Shop paused (Stripe setup needed)' : 'Shop open (test mode)'}
+            tone={!school.shop_enabled ? 'grey' : livePayments ? 'good' : 'warn'}
+          />
+          <Pill
+            text={livePayments ? 'Real payments active' : !paymentsLive ? 'Test mode: no real card charges' : 'Stripe account not connected'}
+            tone={livePayments ? 'good' : !paymentsLive ? 'warn' : 'bad'}
+          />
           {school.pass_stripe_fees && <Pill text="School pays Stripe fees" tone="purple" />}
           <Pill text={school.delivery_enabled ? `Home delivery on · ${money(school.delivery_fee_cents ?? 0)}` : 'Home delivery off'} tone={school.delivery_enabled ? 'good' : 'grey'} icon="bicycle-outline" />
         </View>
-        {!school.shop_enabled && (
-          <Body soft style={{ fontSize: 13, marginTop: 6 }}>
-            Peerpod switches the shop on once your school&apos;s ABN and payment account are confirmed.
-          </Body>
-        )}
+        <Body soft style={{ fontSize: 13, marginTop: 6 }}>
+          {!school.shop_enabled
+            ? "Peerpod switches the shop on once your school's ABN and payment account are confirmed. Real payments are unavailable until then."
+            : livePayments
+              ? 'Real card, Apple Pay and Google Pay payments are active for this shop.'
+              : !paymentsLive
+                ? 'Real payments are not active in this test build. Parents can place test orders without a real card charge.'
+                : "Real payments are unavailable because this school's Stripe account is not connected yet. Parents cannot pay until Stripe is connected."}
+        </Body>
       </Card>
 
       <Card>

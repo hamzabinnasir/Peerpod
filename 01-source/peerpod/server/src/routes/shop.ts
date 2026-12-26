@@ -506,7 +506,7 @@ shop.get(
     const lines = await q(`SELECT order_id, name, option, colour, qty FROM order_items WHERE order_id = ANY($1::uuid[])`, [orders.map((o) => o.id)]);
     const classes = await q(`SELECT cl.id, cl.name FROM classes cl JOIN teachers t ON t.id = cl.teacher_id WHERE t.school_id = $1 ORDER BY cl.name`, [schoolId]);
     const coupons = await q(`SELECT * FROM shop_coupons WHERE school_id = $1 ORDER BY created_at DESC`, [schoolId]);
-    return { school, items, classes, coupons, orders: orders.map((o) => ({ ...o, items: lines.filter((l) => l.order_id === o.id) })) };
+    return { school, items, classes, coupons, paymentsLive: paymentsConfigured(), orders: orders.map((o) => ({ ...o, items: lines.filter((l) => l.order_id === o.id) })) };
   }),
 );
 

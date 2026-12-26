@@ -72,8 +72,8 @@ export function Body({ children, soft, style }: { children: React.ReactNode; sof
   return <Text style={[s.body, soft && { color: colors.inkSoft }, style]}>{children}</Text>;
 }
 
-export function Label({ children }: { children: React.ReactNode }) {
-  return <Text style={s.label}>{children}</Text>;
+export function Label({ children, nativeID }: { children: React.ReactNode; nativeID?: string }) {
+  return <Text nativeID={nativeID} style={s.label}>{children}</Text>;
 }
 
 // A small heading that introduces a group of cards.
@@ -110,23 +110,34 @@ export function Card({ children, style, onPress }: { children: React.ReactNode; 
 }
 
 export function Field(props: TextInputProps & { label: string }) {
-  const { label, style, secureTextEntry, ...rest } = props;
+  const { label, style, secureTextEntry, accessibilityLabel, accessibilityLabelledBy, ...rest } = props;
   const [hidden, setHidden] = React.useState(true);
+  const labelId = React.useId();
+  const a11yLabel = accessibilityLabel ?? label;
+  const a11yLabelledBy = accessibilityLabelledBy ?? labelId;
   if (!secureTextEntry) {
     return (
       <View style={{ marginBottom: space(4) }}>
-        <Label>{label}</Label>
-        <TextInput placeholderTextColor="#98A2B3" style={[s.input, style]} {...rest} />
+        <Label nativeID={labelId}>{label}</Label>
+        <TextInput
+          placeholderTextColor="#98A2B3"
+          accessibilityLabel={a11yLabel}
+          accessibilityLabelledBy={a11yLabelledBy}
+          style={[s.input, style]}
+          {...rest}
+        />
       </View>
     );
   }
   return (
     <View style={{ marginBottom: space(4) }}>
-      <Label>{label}</Label>
+      <Label nativeID={labelId}>{label}</Label>
       <View style={[s.input, { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingRight: 6 }]}>
         <TextInput
           placeholderTextColor="#98A2B3"
           secureTextEntry={hidden}
+          accessibilityLabel={a11yLabel}
+          accessibilityLabelledBy={a11yLabelledBy}
           style={[{ flex: 1, minWidth: 0, paddingVertical: 13, fontSize: 16, color: colors.ink }, style]}
           {...rest}
         />
@@ -172,16 +183,17 @@ export function Avatar({ emoji, size = 44, tint = colors.blueSoft }: { emoji: st
 }
 
 export function Header({ title, onBack, right }: { title: string; onBack?: () => void; right?: React.ReactNode }) {
+  const leftAlignTitle = !onBack && !!right;
   return (
     <View style={s.header}>
       {onBack ? (
         <Pressable onPress={onBack} hitSlop={12} accessibilityLabel="Back" accessibilityRole="button" style={{ width: 28 }}>
           <Ionicons name="chevron-back" size={26} color={colors.ink} />
         </Pressable>
-      ) : (
+      ) : leftAlignTitle ? null : (
         <View style={{ width: 28 }} />
       )}
-      <Text style={s.headerTitle} numberOfLines={1}>
+      <Text style={[s.headerTitle, leftAlignTitle && { textAlign: 'left', marginLeft: 0 }]} numberOfLines={1}>
         {title}
       </Text>
       <View style={{ minWidth: 28, alignItems: 'flex-end' }}>{right}</View>
@@ -189,9 +201,13 @@ export function Header({ title, onBack, right }: { title: string; onBack?: () =>
   );
 }
 
-export function Scroll({ children, padded = true }: { children: React.ReactNode; padded?: boolean }) {
+export function Scroll({ children, padded = true, resetKey }: { children: React.ReactNode; padded?: boolean; resetKey?: string | number }) {
+  const ref = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  React.useEffect(() => {
+    if (resetKey !== undefined) ref.current?.scrollTo({ y: 0, animated: false });
+  }, [resetKey]);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={padded ? { padding: space(5), paddingBottom: space(10) } : undefined} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={ref} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={padded ? { padding: space(5), paddingBottom: space(10) } : undefined} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   );
