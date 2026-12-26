@@ -54,8 +54,8 @@ async function sendOutboxRow(m: { id: string; to_address: string; subject: strin
     }
     const attempts = m.attempts + 1;
     await q(
-      `UPDATE email_outbox SET attempts = $2, last_error = $3,
-         next_attempt_at = CASE WHEN $2 >= $4 THEN NULL ELSE now() + ($5 || ' minutes')::interval END
+      `UPDATE email_outbox SET attempts = $2::int, last_error = $3,
+         next_attempt_at = CASE WHEN $2::int >= $4::int THEN NULL ELSE now() + ($5::text || ' minutes')::interval END
         WHERE id = $1`,
       [m.id, attempts, msg, MAX_MAIL_ATTEMPTS, String(mailBackoffMinutes(attempts))],
     );
