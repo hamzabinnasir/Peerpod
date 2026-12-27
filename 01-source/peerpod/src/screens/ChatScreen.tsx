@@ -235,8 +235,8 @@ export default function ChatScreen({ chat, onBack, viewer, timeLimitReached = fa
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: space(3), backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: colors.line }}>
-          <Pressable onPress={sendPhoto} accessibilityLabel="Send a photo" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 18 }}>📷</Text>
+          <Pressable onPress={sendPhoto} accessibilityRole="button" accessibilityLabel="Send a photo" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="image-outline" size={21} color={colors.blue} />
           </Pressable>
           <TextInput
             value={draft}
@@ -249,8 +249,8 @@ export default function ChatScreen({ chat, onBack, viewer, timeLimitReached = fa
             maxLength={2000}
             style={{ flex: 1, minWidth: 0, backgroundColor: colors.bg, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 11, fontSize: 16, color: colors.ink }}
           />
-          <Pressable onPress={sendText} disabled={sending} accessibilityLabel="Send" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center', opacity: sending ? 0.5 : 1 }}>
-            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>↑</Text>
+          <Pressable onPress={sendText} disabled={sending} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center', opacity: sending ? 0.5 : 1 }}>
+            <Icon name="send" size={19} color="#fff" style={{ marginLeft: 2 }} />
           </Pressable>
         </View>
       )}

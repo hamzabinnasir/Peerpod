@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { audit, bad, checkPassword, createSession, endSession, forbidden, hashPassword, HttpError, newCode, notFound, rateLimit, requireRole } from '../auth.ts';
 import { one, q, tx } from '../db.ts';
-import { h, parse, email, password, uuid } from '../http.ts';
+import { h, isoDate, parse, email, password, uuid } from '../http.ts';
 import { queueEmail } from '../mailer.ts';
 import { isValidExpoPushToken, registerPushToken, removePushToken, sendPush } from '../providers/push.ts';
 import { publish } from '../realtime.ts';
@@ -182,7 +182,7 @@ teachers.post(
         kind: z.enum(['lesson', 'assignment', 'announcement', 'quiz']),
         title: z.string().trim().min(2).max(120),
         body: z.string().trim().min(1).max(4000),
-        dueDate: z.string().date().optional(),
+        dueDate: isoDate.optional(),
         maxMark: z.number().int().min(1).max(1000).optional(),
         quiz: quizSchema.optional(),
       }),
@@ -219,7 +219,7 @@ teachers.patch(
       z.object({
         title: z.string().trim().min(2).max(120),
         body: z.string().trim().min(1).max(4000),
-        dueDate: z.string().date().nullable().optional(),
+        dueDate: isoDate.nullable().optional(),
         maxMark: z.number().int().min(1).max(1000).nullable().optional(),
         quiz: quizSchema.optional(),
       }),

@@ -33,3 +33,7 @@ export const uuid = z.string().uuid();
 export const email = z.string().trim().toLowerCase().email().max(200);
 export const password = z.string().min(10, 'must be at least 10 characters').max(200);
 export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM');
+export const isoDate = z.preprocess(
+  (v) => (typeof v === 'string' ? v.trim().replace(/\//g, '-') : v),
+  z.string().date('must be YYYY-MM-DD (e.g. 2026-12-26)'),
+);

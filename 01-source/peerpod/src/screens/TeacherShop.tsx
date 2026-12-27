@@ -96,7 +96,7 @@ export default function TeacherShop() {
         lowStockThreshold: Number.isInteger(lowThreshold) && lowThreshold >= 0 ? lowThreshold : 5,
         required: f.required,
         classId: f.classId,
-        dueDate: f.dueDate || null,
+        dueDate: f.dueDate.trim().replace(/\//g, '-') || null,
         allergens: f.category === 'canteen' ? f.allergens : null,
       });
       setF({ ...f, name: '', description: '', price: '', options: '', colours: '', stockQty: '', dueDate: '', allergens: '' });
@@ -420,7 +420,7 @@ export default function TeacherShop() {
                     </Pressable>
                   ))}
                 </View>
-                <Field label="Needed by (YYYY-MM-DD, optional)" value={f.dueDate} onChangeText={(v) => setF({ ...f, dueDate: v })} placeholder="2026-11-27" />
+                <Field label="Needed by (YYYY-MM-DD, optional)" value={f.dueDate} onChangeText={(v) => setF({ ...f, dueDate: v.replace(/\//g, '-') })} placeholder="2026-11-27" />
               </>
             )}
             <Button title="Add item" disabled={!f.name || !f.price || a.busy} onPress={add} />

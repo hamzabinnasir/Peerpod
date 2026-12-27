@@ -6,6 +6,7 @@ import { useLoad, useRealtime } from '../api/session';
 import { Avatar, Body, Button, Card, Empty, ErrorText, Field, Header, Label, Logo, Pill, Scroll, TabBar, useAction } from '../components/ui';
 import { QrCode } from '../components/QrCode';
 import { timeAgo } from '../lib/plans';
+import { getRegisteredPushToken, notifyLocalMessage } from '../lib/notifications';
 import { colors, radius, space } from '../lib/theme';
 import ChatScreen, { ChatSummary } from './ChatScreen';
 import ChildLearn from './ChildLearn';
@@ -70,6 +71,15 @@ export default function ChildHome({ onSignOut }: { onSignOut: () => void }) {
     if (['message:new', 'friends:update', 'chat:update', 'chat:removed', 'class:update'].includes(e.type)) {
       setTick((t) => t + 1);
       if (e.type === 'friends:update') me.reload();
+      if (
+        e.type === 'message:new' &&
+        !getRegisteredPushToken() &&
+        typeof e.senderName === 'string' &&
+        e.senderId !== me.data?.id &&
+        e.chatId !== open?.id
+      ) {
+        notifyLocalMessage(e.senderName, String(e.preview ?? 'New message'), { type: 'message', chatId: e.chatId });
+      }
     }
   });
   if (open) {
@@ -278,18 +288,25 @@ function Friends({ me, tick }: { me: ChildMe | null; tick: number }) {
             />
           </View>
         </Modal>
-        <Label>Your friends</Label>
-        {friends.data?.length === 0 && <Body soft>No friends yet.</Body>}
-        {friends.data?.map((f) => (
-          <Card key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={f.status === 'active' ? () => setPicked((p) => (p.includes(f.child_id) ? p.filter((x) => x !== f.child_id) : [...p, f.child_id])) : undefined}>
-            <Avatar emoji={f.avatar} size={40} />
-            <Text style={{ flex: 1, fontWeight: '700', color: colors.ink }}>{f.first_name}</Text>
-            {f.status === 'pending' && <Pill text="Waiting for parents" tone="grey" />}
-            {f.status === 'active' && picked.includes(f.child_id) && <Pill text="✓ In group" />}
-          </Card>
-        ))}
+        <View style={{ marginTop: space(6) }}>
+          <Label>Your friends</Label>
+          {friends.data?.length === 0 && <Body soft>No friends yet.</Body>}
+          {friends.data?.map((f) => (
+            <Card key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={f.status === 'active' ? () => setPicked((p) => (p.includes(f.child_id) ? p.filter((x) => x !== f.child_id) : [...p, f.child_id])) : undefined}>
+              <Avatar emoji={f.avatar} size={40} />
+              <Text style={{ flex: 1, fontWeight: '700', color: colors.ink }}>{f.first_name}</Text>
+              {f.status === 'pending' && <Pill text="Waiting for parents" tone="grey" />}
+              {f.status === 'active' && picked.includes(f.child_id) && <Pill text="✓ In group" />}
+            </Card>
+          ))}
+        </View>
+        {active.length === 1 && (
+          <Body soft style={{ fontSize: 13, marginTop: space(1) }}>
+            Add at least 2 approved friends to create a group chat.
+          </Body>
+        )}
         {active.length > 1 && (
-          <>
+          <View style={{ marginTop: space(4) }}>
             <Label>Make a group chat</Label>
             <Body soft style={{ fontSize: 13, marginBottom: space(2) }}>Tap friends above to pick them, then name the group.</Body>
             <Field label="Group name" value={groupName} onChangeText={setGroupName} placeholder="e.g. Netball squad" />
@@ -299,7 +316,7 @@ function Friends({ me, tick }: { me: ChildMe | null; tick: number }) {
               disabled={!groupName.trim() || picked.length < 1 || a.busy}
               onPress={() => a.run(async () => { await post('/child/groups', { title: groupName.trim(), memberIds: picked }); setGroupName(''); setPicked([]); setMsg('Group created. Find it in Chats.'); })}
             />
-          </>
+          </View>
         )}
       </Scroll>
     </View>
@@ -317,7 +334,7 @@ function Help({ onSignOut }: { onSignOut: () => void }) {
       <Scroll>
         <Card style={{ backgroundColor: colors.badSoft, borderColor: colors.badSoft }}>
           <Text style={{ fontWeight: '800', color: colors.bad, fontSize: 16 }}>In danger right now? Call 000.</Text>
-          <Button title="Call 000" kind="danger" onPress={() => Linking.openURL('tel:000')} style={{ marginTop: space(2) }} />
+          <Button title="Call 000" kind="dangerSolid" icon="call" onPress={() => Linking.openURL('tel:000')} style={{ marginTop: space(2) }} />
         </Card>
         <Card style={{ backgroundColor: colors.purpleSoft, borderColor: colors.purpleSoft }}>
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Need to talk to someone?</Text>

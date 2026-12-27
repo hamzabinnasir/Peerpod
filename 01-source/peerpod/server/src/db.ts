@@ -6,6 +6,8 @@ export const pool = new pg.Pool({
   max: 10,
   idleTimeoutMillis: 20_000,
   connectionTimeoutMillis: 15_000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
 });
 
 // Cloud Postgres poolers (such as Supabase) drop idle connections; without an

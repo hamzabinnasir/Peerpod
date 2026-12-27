@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { audit, bad, checkPassword, forbidden, HttpError, notFound, rateLimit, requireRole } from '../auth.ts';
 import { config } from '../config.ts';
 import { one, q, tx, type Db } from '../db.ts';
-import { h, parse, uuid } from '../http.ts';
+import { h, isoDate, parse, uuid } from '../http.ts';
 import { queueEmail } from '../mailer.ts';
 import { createCheckout, paymentsConfigured, platformFee, refund, verifyStripeSignature } from '../providers/payments.ts';
 import { publish } from '../realtime.ts';
@@ -551,7 +551,7 @@ const itemBody = z.object({
   variantStocks: z.record(z.string(), z.number().int().min(0).max(100_000)).nullable().optional(),
   required: z.boolean().default(false),
   classId: uuid.nullable().optional(),
-  dueDate: z.string().date().nullable().optional(),
+  dueDate: isoDate.nullable().optional(),
   allergens: z.string().trim().max(200).nullable().optional(),
   active: z.boolean().default(true),
 });

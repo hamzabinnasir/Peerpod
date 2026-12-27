@@ -314,12 +314,16 @@ export async function sendMessage(
   }
 
   // 4. Tell everyone in the chat (blocked messages arrive as a placeholder only).
+  const canNotify = state === 'delivered' || state === 'masked' || state === 'support';
+  const preview = imageKey ? 'Sent a photo' : (body ?? '').slice(0, 90);
+  publish([sender.id], { type: 'message:new', chatId });
   publish(
-    members.map((m) => m.member_id),
-    { type: 'message:new', chatId },
+    recipients.map((m) => m.member_id),
+    canNotify
+      ? { type: 'message:new', chatId, senderId: sender.id, senderName, preview: preview || 'New message' }
+      : { type: 'message:new', chatId },
   );
-  if (state === 'delivered' || state === 'masked' || state === 'support') {
-    const preview = imageKey ? 'Sent a photo' : (body ?? '').slice(0, 90);
+  if (canNotify) {
     await sendPush(
       recipients.map((r) => r.member_id),
       { title: senderName, body: preview || 'New message', data: { type: 'message', chatId } },

@@ -84,16 +84,16 @@ export function SectionTitle({ children, style }: { children: React.ReactNode; s
   return <Text style={[s.section, style]}>{children}</Text>;
 }
 
-type BtnKind = 'primary' | 'secondary' | 'ghost' | 'danger';
+type BtnKind = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid';
 export function Button({ title, onPress, kind = 'primary', disabled, style, icon }: { title: string; onPress: () => void; kind?: BtnKind; disabled?: boolean; style?: ViewStyle; icon?: IconName }) {
-  const bg = { primary: colors.blue, secondary: colors.blueSoft, ghost: 'transparent', danger: colors.badSoft }[kind];
-  const fg = { primary: '#fff', secondary: colors.blue, ghost: colors.blue, danger: colors.bad }[kind];
+  const bg = { primary: colors.blue, secondary: colors.blueSoft, ghost: 'transparent', danger: colors.badSoft, dangerSolid: colors.bad }[kind];
+  const fg = { primary: '#fff', secondary: colors.blue, ghost: colors.blue, danger: colors.bad, dangerSolid: '#fff' }[kind];
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 }, kind === 'primary' && !disabled && shadow.card, style]}
+      style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 }, (kind === 'primary' || kind === 'dangerSolid') && !disabled && shadow.card, style]}
     >
       {icon ? <Ionicons name={icon} size={18} color={fg} style={{ marginRight: 8 }} /> : null}
       <Text style={[s.btnText, { color: fg }]}>{title}</Text>

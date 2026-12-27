@@ -1,7 +1,9 @@
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
+import { HttpError } from '../auth.ts';
 import { config } from '../config.ts';
+import { fetchWithRetry } from './http.ts';
 
 // Photos upload to Cloudinary when CLOUDINARY_* credentials are configured,
 // returning the HTTPS secure_url stored in the database (`image_key`).
@@ -42,22 +44,35 @@ async function uploadToCloudinary(bytes: Buffer, ext: 'jpg' | 'png'): Promise<st
   const timestamp = String(Math.floor(Date.now() / 1000));
   const signature = signCloudinary({ folder, public_id: publicId, timestamp }, apiSecret);
 
-  const form = new FormData();
-  form.set('file', new Blob([new Uint8Array(bytes)], { type: ext === 'png' ? 'image/png' : 'image/jpeg' }), `${publicId}.${ext}`);
-  form.set('api_key', apiKey);
-  form.set('timestamp', timestamp);
-  form.set('folder', folder);
-  form.set('public_id', publicId);
-  form.set('signature', signature);
+  const makeRequest = (): RequestInit => {
+    const form = new FormData();
+    form.set('file', new Blob([new Uint8Array(bytes)], { type: ext === 'png' ? 'image/png' : 'image/jpeg' }), `${publicId}.${ext}`);
+    form.set('api_key', apiKey);
+    form.set('timestamp', timestamp);
+    form.set('folder', folder);
+    form.set('public_id', publicId);
+    form.set('signature', signature);
+    return {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(20_000),
+    };
+  };
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
-    method: 'POST',
-    body: form,
-    signal: AbortSignal.timeout(20_000),
-  });
-  const body = (await res.json()) as { secure_url?: string; error?: { message?: string } };
+  let res: Response;
+  try {
+    res = await fetchWithRetry(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
+      makeRequest,
+      { attempts: 4 },
+    );
+  } catch (err) {
+    console.error('Cloudinary upload request failed:', err);
+    throw new HttpError(503, 'media_upload_failed', 'Could not upload photo right now. Check your internet connection and try again.');
+  }
+  const body = (await res.json().catch(() => ({}))) as { secure_url?: string; error?: { message?: string } };
   if (!res.ok || !body.secure_url) {
-    throw new Error(`Cloudinary upload failed: ${body.error?.message ?? res.status}`);
+    throw new HttpError(502, 'media_upload_failed', `Cloudinary upload failed: ${body.error?.message ?? res.status}`);
   }
   return body.secure_url;
 }
@@ -74,7 +89,7 @@ export async function saveImage(bytes: Buffer, ext: 'jpg' | 'png'): Promise<stri
 
 export async function readImage(key: string): Promise<Buffer> {
   if (isRemoteImageUrl(key)) {
-    const res = await fetch(key, { signal: AbortSignal.timeout(15_000) });
+    const res = await fetchWithRetry(key, () => ({ signal: AbortSignal.timeout(15_000) }), { attempts: 3 });
     if (!res.ok) throw new Error(`Failed reading remote image (${res.status})`);
     return Buffer.from(await res.arrayBuffer());
   }
@@ -90,12 +105,15 @@ export async function deleteImage(key: string) {
     const { cloudName, apiKey, apiSecret } = config.cloudinary;
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = signCloudinary({ public_id: publicId, timestamp }, apiSecret);
-    const form = new URLSearchParams({ public_id: publicId, api_key: apiKey, timestamp, signature });
-    await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`, {
-      method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(10_000),
-    }).catch(() => {});
+    await fetchWithRetry(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`,
+      () => ({
+        method: 'POST',
+        body: new URLSearchParams({ public_id: publicId, api_key: apiKey, timestamp, signature }),
+        signal: AbortSignal.timeout(10_000),
+      }),
+      { attempts: 3 },
+    ).catch(() => {});
     return;
   }
   if (!/^[0-9a-f-]{36}\.(jpg|png)$/.test(key)) return;

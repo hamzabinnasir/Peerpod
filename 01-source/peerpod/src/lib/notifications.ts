@@ -6,6 +6,7 @@ import {
   getExpoPushTokenAsync,
   getPermissionsAsync,
   requestPermissionsAsync,
+  scheduleNotificationAsync,
   setNotificationChannelAsync,
   setNotificationHandler,
 } from 'expo-notifications';
@@ -76,4 +77,19 @@ export function getRegisteredPushToken() {
 
 export function clearRegisteredPushToken() {
   currentPushToken = null;
+}
+
+export async function notifyLocalMessage(title: string, body: string, data?: Record<string, unknown>) {
+  if (DEMO || Platform.OS === 'web' || !Device.isDevice) return;
+  configureNotificationHandler();
+  try {
+    const { status } = await getPermissionsAsync();
+    if (status !== 'granted') return;
+    await scheduleNotificationAsync({
+      content: { title, body, sound: 'default', data: data ?? {} },
+      trigger: null,
+    });
+  } catch {
+    // Ignore if notifications are unavailable on this runtime.
+  }
 }

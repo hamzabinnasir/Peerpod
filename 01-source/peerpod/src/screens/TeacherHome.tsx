@@ -161,11 +161,12 @@ function ClassDetail({ id, onBack, onChat }: { id: string; onBack: () => void; o
   const submit = () =>
     a.run(async () => {
       const quiz = questions.map((q) => ({ question: q.question.trim(), options: q.options.map((o) => o.trim()), answer: q.answer }));
+      const cleanDue = form.dueDate.trim().replace(/\//g, '-');
       if (editingPost) {
         await patch(`/teacher/posts/${editingPost}`, {
           title: form.title,
           body: form.body,
-          dueDate: kind === 'assignment' || kind === 'quiz' ? form.dueDate || null : null,
+          dueDate: kind === 'assignment' || kind === 'quiz' ? cleanDue || null : null,
           maxMark: kind === 'assignment' ? Number(form.maxMark) || null : null,
           ...(kind === 'quiz' ? { quiz } : {}),
         });
@@ -174,7 +175,7 @@ function ClassDetail({ id, onBack, onChat }: { id: string; onBack: () => void; o
           kind,
           title: form.title,
           body: form.body,
-          ...((kind === 'assignment' || kind === 'quiz') && form.dueDate ? { dueDate: form.dueDate } : {}),
+          ...((kind === 'assignment' || kind === 'quiz') && cleanDue ? { dueDate: cleanDue } : {}),
           ...(kind === 'assignment' && form.maxMark ? { maxMark: Number(form.maxMark) } : {}),
           ...(kind === 'quiz' ? { quiz } : {}),
         });
@@ -217,7 +218,7 @@ function ClassDetail({ id, onBack, onChat }: { id: string; onBack: () => void; o
           </View>
           <Field label="Title" value={form.title} onChangeText={(v) => setForm({ ...form, title: v })} />
           <Field label={kind === 'quiz' ? 'Instructions' : 'Details'} value={form.body} onChangeText={(v) => setForm({ ...form, body: v })} multiline style={{ minHeight: 70, textAlignVertical: 'top' }} />
-          {(kind === 'assignment' || kind === 'quiz') && <Field label="Due date (YYYY-MM-DD, optional)" value={form.dueDate} onChangeText={(v) => setForm({ ...form, dueDate: v })} placeholder="2026-11-20" />}
+          {(kind === 'assignment' || kind === 'quiz') && <Field label="Due date (YYYY-MM-DD, optional)" value={form.dueDate} onChangeText={(v) => setForm({ ...form, dueDate: v.replace(/\//g, '-') })} placeholder="2026-11-20" />}
           {kind === 'assignment' && <Field label="Marked out of (optional)" value={form.maxMark} onChangeText={(v) => setForm({ ...form, maxMark: v.replace(/\D/g, '') })} keyboardType="number-pad" placeholder="e.g. 10" />}
           {kind === 'quiz' && (
             <View style={{ marginBottom: space(3) }}>

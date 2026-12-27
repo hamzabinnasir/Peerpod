@@ -235,19 +235,19 @@ function ChildCard({ child, reload, tick }: { child: ParentMe['children'][number
       )}
 
       {code ? (
-        <View style={{ backgroundColor: colors.blueSoft, borderRadius: 12, padding: space(4), marginTop: space(3), alignItems: 'center' }}>
+        <View style={{ backgroundColor: colors.blueSoft, borderRadius: 12, padding: space(4), marginTop: space(4), alignItems: 'center' }}>
           <Text style={{ color: colors.inkSoft }}>On {child.first_name}&apos;s phone, open Peerpod › &quot;Set up my phone&quot; and type:</Text>
           <Text selectable style={{ fontSize: 32, fontWeight: '800', letterSpacing: 6, color: colors.navy, marginVertical: 8 }}>{code}</Text>
           <Text style={{ color: colors.inkSoft, fontSize: 12 }}>Works once, for 15 minutes.</Text>
         </View>
       ) : (
-        <Button title={`Sign in ${child.first_name}'s phone`} kind="secondary" disabled={child.age_check_status !== 'passed'} onPress={() => a.run(async () => { if (!(await confirm(`Sign in ${child.first_name}'s phone`))) return; setCode((await post<{ code: string }>(`/parent/children/${child.id}/pairing-code`)).code); })} style={{ marginTop: space(3), paddingVertical: 11 }} />
+        <Button title={`Sign in ${child.first_name}'s phone`} kind="secondary" disabled={child.age_check_status !== 'passed'} onPress={() => a.run(async () => { if (!(await confirm(`Sign in ${child.first_name}'s phone`))) return; setCode((await post<{ code: string }>(`/parent/children/${child.id}/pairing-code`)).code); })} style={{ marginTop: space(4), paddingVertical: 11 }} />
       )}
       <Button
         title="Sign out all phones"
         kind="ghost"
         onPress={() => a.run(async () => { if (!(await confirm(`Sign ${child.first_name} out of every phone`))) return; await post(`/parent/children/${child.id}/sign-out-devices`); })}
-        style={{ marginTop: space(1), paddingVertical: 8 }}
+        style={{ marginTop: space(4), paddingVertical: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg }}
       />
 
       {ov.data && (
