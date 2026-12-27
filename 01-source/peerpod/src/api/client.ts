@@ -89,9 +89,14 @@ export async function api<T = any>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', 
   } finally {
     if (timer) clearTimeout(timer);
   }
-  const json = await r.json().catch(() => ({}));
+  const json = await r.json().catch(() => null);
   if (r.status === 401 && currentToken) onUnauthorised?.();
-  if (!r.ok) throw new ApiError(r.status, json.error ?? 'error', json.message ?? 'Something went wrong.');
+  if (!r.ok) {
+    const fallback = json === null
+      ? `Cannot reach Peerpod server (${API_URL} returned HTTP ${r.status}). Make sure the backend or ngrok is running.`
+      : 'Something went wrong.';
+    throw new ApiError(r.status, json?.error ?? 'error', json?.message ?? fallback);
+  }
   return json as T;
 }
 

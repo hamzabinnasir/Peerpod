@@ -1,7 +1,20 @@
 import pg from 'pg';
 import { config } from './config.ts';
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+export const pool = new pg.Pool({
+  connectionString: config.databaseUrl,
+  max: 10,
+  idleTimeoutMillis: 20_000,
+  connectionTimeoutMillis: 15_000,
+});
+
+// Cloud Postgres poolers (such as Supabase) drop idle connections; without an
+// error listener, node-postgres crashes the whole server on idle disconnect.
+pool.on('error', (err) => {
+  if (process.env.NODE_ENV !== 'test') {
+    console.error('[db] Idle pool client error:', err.message);
+  }
+});
 
 export type Db = Pick<pg.PoolClient, 'query'>;
 
@@ -23,7 +36,7 @@ export async function tx<T>(fn: (db: pg.PoolClient) => Promise<T>): Promise<T> {
     await client.query('COMMIT');
     return out;
   } catch (e) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
     client.release();

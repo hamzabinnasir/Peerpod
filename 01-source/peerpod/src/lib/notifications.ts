@@ -61,8 +61,11 @@ export async function registerForPushNotifications(role: Role): Promise<string |
       await post(`/${role}/push-token`, { token, platform: Platform.OS });
       return token;
     }
-  } catch {
-    // Simulator, missing EAS projectId, or offline.
+  } catch (e) {
+    // Expected in Expo Go on Android (SDK 53+ requires a dev/EAS build for remote push) or offline.
+    if (__DEV__) {
+      console.warn('[push] Could not register Expo push token:', (e as Error)?.message ?? e);
+    }
   }
   return null;
 }

@@ -31,7 +31,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "node -e \"const cp=require('child_process');for(const p of[8081,4000])try{cp.execSync('adb reverse tcp:'+p+' tcp:'+p,{stdio:'ignore'})}catch{};const r=cp.spawnSync('npx',['expo','start','--go','-c',...process.argv.slice(1)],{stdio:'inherit',shell:process.platform==='win32'});process.exit(r.status??0)\"",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",

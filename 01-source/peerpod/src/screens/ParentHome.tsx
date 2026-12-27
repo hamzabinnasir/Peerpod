@@ -198,9 +198,9 @@ function ChildCard({ child, reload, tick }: { child: ParentMe['children'][number
   const statusPill = child.status === 'active' ? <Pill text="Account active" tone="good" /> : child.status === 'suspended' ? <Pill text="Paused for review" tone="warn" /> : <Pill text="Closed" tone="bad" />;
   return (
     <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <Avatar emoji={child.avatar} size={50} />
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 110 }}>
           <Text style={{ fontWeight: '800', fontSize: 18, color: colors.ink }}>{child.first_name}</Text>
         </View>
         {statusPill}

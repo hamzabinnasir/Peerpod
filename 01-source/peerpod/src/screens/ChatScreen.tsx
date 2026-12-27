@@ -152,12 +152,12 @@ export default function ChatScreen({ chat, onBack, viewer, timeLimitReached = fa
     try {
       await post(`/messages/${m.id}/report`, {});
       setError(null);
-      setReported(m.id);
+      setReportedIds((prev) => (prev.includes(m.id) ? prev : [...prev, m.id]));
     } catch (e) {
       setError((e as Error).message);
     }
   };
-  const [reported, setReported] = useState<string | null>(null);
+  const [reportedIds, setReportedIds] = useState<string[]>([]);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -176,7 +176,7 @@ export default function ChatScreen({ chat, onBack, viewer, timeLimitReached = fa
         {chat.kind === 'class' && <Text style={{ textAlign: 'center', color: colors.inkSoft, fontSize: 12 }}>Class chats are visible to the teacher and parents.</Text>}
         {messages.length === 0 && <Text style={{ textAlign: 'center', color: colors.inkSoft, marginTop: space(10) }}>Say hi 👋</Text>}
         {messages.map((m) => (
-          <Bubble key={m.id} m={m} group={chat.kind !== 'friend'} onReport={viewer === 'child' && !m.mine && m.state !== 'blocked' ? () => report(m) : undefined} reported={reported === m.id} />
+          <Bubble key={m.id} m={m} group={chat.kind !== 'friend'} onReport={viewer === 'child' && !m.mine && m.state !== 'blocked' ? () => report(m) : undefined} reported={reportedIds.includes(m.id)} />
         ))}
       </ScrollView>
       <ErrorText>{error}</ErrorText>

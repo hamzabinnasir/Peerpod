@@ -47,6 +47,8 @@ export async function sendPush(
   const messages = tokens.map((to) => ({
     to,
     sound: 'default',
+    channelId: 'default',
+    priority: 'high',
     title: message.title,
     body: message.body,
     data: message.data ?? {},

@@ -10,15 +10,23 @@ const sockets = new Map<string, Set<WebSocket>>(); // subjectId -> sockets
 
 export function attachRealtime(server: Server) {
   const wss = new WebSocketServer({ server, path: '/realtime' });
+  wss.on('error', (err) => {
+    if (process.env.NODE_ENV !== 'test') console.error('[realtime] WebSocket server error:', err.message);
+  });
   wss.on('connection', async (ws, req) => {
-    const token = new URL(req.url ?? '', 'http://x').searchParams.get('token') ?? undefined;
-    const s = await sessionFromToken(token);
-    if (!s) return ws.close(4001, 'unauthenticated');
-    let set = sockets.get(s.subjectId);
-    if (!set) sockets.set(s.subjectId, (set = new Set()));
-    set.add(ws);
-    ws.on('close', () => set!.delete(ws));
-    ws.send(JSON.stringify({ type: 'hello' }));
+    ws.on('error', () => {});
+    try {
+      const token = new URL(req.url ?? '', 'http://x').searchParams.get('token') ?? undefined;
+      const s = await sessionFromToken(token);
+      if (!s) return ws.close(4001, 'unauthenticated');
+      let set = sockets.get(s.subjectId);
+      if (!set) sockets.set(s.subjectId, (set = new Set()));
+      set.add(ws);
+      ws.on('close', () => set!.delete(ws));
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'hello' }));
+    } catch {
+      ws.close(1011, 'server_error');
+    }
   });
   // Keep connections alive through proxies.
   const ping = setInterval(() => wss.clients.forEach((c) => c.readyState === WebSocket.OPEN && c.ping()), 30_000);
