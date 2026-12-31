@@ -29,7 +29,7 @@
         },
         {
           "title": "No strangers",
-          "text": "Your child can only chat with friends that both families approve, and classes you approve. There are no public profiles, no stranger search and no location sharing.",
+          "text": "Your child can only chat with friends that both families approve, and classes you approve. There are no public profiles and no stranger search. Optional GPS check-ins are off by default and strictly visible only to the verified parent or guardian.",
           "status": "built"
         },
         {

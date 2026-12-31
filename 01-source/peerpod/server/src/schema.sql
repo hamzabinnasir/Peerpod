@@ -619,3 +619,16 @@ ALTER TABLE schools ADD COLUMN IF NOT EXISTS pickup_times text;
 ALTER TABLE offers ADD COLUMN IF NOT EXISTS expires_at timestamptz;
 ALTER TABLE push_tokens DROP CONSTRAINT IF EXISTS push_tokens_role_check;
 ALTER TABLE push_tokens ADD CONSTRAINT push_tokens_role_check CHECK (role IN ('parent','child','teacher','school_admin'));
+
+-- Parent/guardian-only GPS location check-ins (off by default, parent-controlled).
+ALTER TABLE children ADD COLUMN IF NOT EXISTS location_sharing_enabled boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS child_locations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  child_id uuid NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  lat double precision NOT NULL,
+  lng double precision NOT NULL,
+  accuracy_m double precision,
+  label text,
+  recorded_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS child_locations_child_time ON child_locations(child_id, recorded_at DESC);

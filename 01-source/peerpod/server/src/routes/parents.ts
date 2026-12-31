@@ -119,7 +119,7 @@ parents.get(
       [me(req)],
     );
     const children = await q(
-      `SELECT id, first_name, birth_year, avatar, age_check_status, recheck_reason, status, invite_code, quiet_from, quiet_to, daily_limit_mins,
+      `SELECT id, first_name, birth_year, avatar, age_check_status, recheck_reason, status, invite_code, quiet_from, quiet_to, daily_limit_mins, location_sharing_enabled,
               (SELECT count(*)::int FROM conduct_holds h WHERE h.child_id = children.id AND h.status = 'open' AND h.kind = 'parent_review') AS holds_to_review,
               (SELECT count(*)::int FROM conduct_holds h WHERE h.child_id = children.id AND h.status = 'open' AND h.kind = 'apology') AS apologies_owed
          FROM children WHERE parent_id = $1 ORDER BY created_at`,
@@ -204,12 +204,60 @@ parents.patch(
   '/children/:id',
   auth,
   h(async (req) => {
-    await ownChild(me(req), parse(uuid, req.params.id));
-    const b = parse(z.object({ avatar: z.string().max(8).optional(), quietFrom: hhmm.optional(), quietTo: hhmm.optional(), dailyLimitMins: z.number().int().min(15).max(600).optional() }), req.body);
-    await q(
-      `UPDATE children SET avatar = COALESCE($2, avatar), quiet_from = COALESCE($3, quiet_from), quiet_to = COALESCE($4, quiet_to), daily_limit_mins = COALESCE($5, daily_limit_mins) WHERE id = $1`,
-      [req.params.id, b.avatar ?? null, b.quietFrom ?? null, b.quietTo ?? null, b.dailyLimitMins ?? null],
+    const c = await ownChild(me(req), parse(uuid, req.params.id));
+    const b = parse(
+      z.object({
+        avatar: z.string().max(8).optional(),
+        quietFrom: hhmm.optional(),
+        quietTo: hhmm.optional(),
+        dailyLimitMins: z.number().int().min(15).max(600).optional(),
+        locationSharingEnabled: z.boolean().optional(),
+      }),
+      req.body,
     );
+    await q(
+      `UPDATE children
+          SET avatar = COALESCE($2, avatar),
+              quiet_from = COALESCE($3, quiet_from),
+              quiet_to = COALESCE($4, quiet_to),
+              daily_limit_mins = COALESCE($5, daily_limit_mins),
+              location_sharing_enabled = COALESCE($6, location_sharing_enabled)
+        WHERE id = $1`,
+      [c.id, b.avatar ?? null, b.quietFrom ?? null, b.quietTo ?? null, b.dailyLimitMins ?? null, b.locationSharingEnabled ?? null],
+    );
+    if (b.locationSharingEnabled !== undefined) {
+      await audit('parent', me(req), b.locationSharingEnabled ? 'location_sharing_enabled' : 'location_sharing_disabled', { childId: c.id });
+      publish([c.id], { type: 'location:toggle', enabled: b.locationSharingEnabled });
+    }
+  }),
+);
+
+// Authorised parent/guardian location check-ins for their own child only.
+parents.get(
+  '/children/:id/location',
+  auth,
+  h(async (req) => {
+    const c = await ownChild(me(req), parse(uuid, req.params.id));
+    const history = await q(
+      `SELECT id, lat, lng, accuracy_m, label, recorded_at
+         FROM child_locations
+        WHERE child_id = $1
+        ORDER BY recorded_at DESC
+        LIMIT 10`,
+      [c.id],
+    );
+    return { enabled: !!c.location_sharing_enabled, latest: history[0] ?? null, history };
+  }),
+);
+
+parents.delete(
+  '/children/:id/location',
+  auth,
+  h(async (req) => {
+    const c = await ownChild(me(req), parse(uuid, req.params.id));
+    await q(`DELETE FROM child_locations WHERE child_id = $1`, [c.id]);
+    await audit('parent', me(req), 'clear_child_locations', { childId: c.id });
+    return { ok: true };
   }),
 );
 
@@ -499,9 +547,15 @@ parents.get(
       [ids],
     );
     const alerts = await q(`SELECT kind, tier, category, action, created_at FROM alerts WHERE parent_id = $1 ORDER BY created_at`, [me(req)]);
+    const childLocations = await q(
+      `SELECT l.child_id, c.first_name AS child_name, l.lat, l.lng, l.accuracy_m, l.label, l.recorded_at
+         FROM child_locations l JOIN children c ON c.id = l.child_id
+        WHERE c.parent_id = $1 ORDER BY l.recorded_at DESC LIMIT 500`,
+      [me(req)],
+    );
     const subscription = await one(`SELECT plan, status, expires_at FROM subscriptions WHERE parent_id = $1`, [me(req)]);
     await audit('parent', me(req), 'export');
-    return { exportedAt: new Date().toISOString(), parent, children, messagesSentByChildren: messages, alerts, subscription };
+    return { exportedAt: new Date().toISOString(), parent, children, messagesSentByChildren: messages, childLocations, alerts, subscription };
   }),
 );
 

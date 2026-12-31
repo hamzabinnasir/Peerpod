@@ -20,6 +20,7 @@ export interface ParentMe {
     quiet_from: string;
     quiet_to: string;
     daily_limit_mins: number;
+    location_sharing_enabled?: boolean;
     holds_to_review: number;
     apologies_owed: number;
   }[];

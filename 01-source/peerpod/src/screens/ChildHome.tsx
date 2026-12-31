@@ -6,6 +6,7 @@ import { useLoad, useRealtime } from '../api/session';
 import { Avatar, Body, Button, Card, Empty, ErrorText, Field, Header, Label, Logo, Pill, Scroll, TabBar, useAction } from '../components/ui';
 import { QrCode } from '../components/QrCode';
 import { timeAgo } from '../lib/plans';
+import { sendChildLocationCheckIn } from '../lib/location';
 import { getRegisteredPushToken, notifyLocalMessage } from '../lib/notifications';
 import { colors, radius, space } from '../lib/theme';
 import ChatScreen, { ChatSummary } from './ChatScreen';
@@ -28,6 +29,7 @@ interface ChildMe {
   quiet_from: string;
   quiet_to: string;
   daily_limit_mins?: number;
+  location_sharing_enabled?: boolean;
   planActive: boolean;
   hold: 'parent_review' | 'apology' | null;
   usage?: DailyUsage;
@@ -67,10 +69,29 @@ export default function ChildHome({ onSignOut }: { onSignOut: () => void }) {
     };
   }, [me.data?.id, limitReached]);
 
+  useEffect(() => {
+    if (DEMO || !me.data?.id || !me.data.location_sharing_enabled) return;
+    let appState = AppState.currentState;
+    const sub = AppState.addEventListener('change', (next) => {
+      appState = next;
+      if (next === 'active') sendChildLocationCheckIn(false).catch(() => {});
+    });
+    sendChildLocationCheckIn(true).catch(() => {});
+    const timer = setInterval(() => {
+      if (appState !== 'active') return;
+      if (Platform.OS === 'web' && typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      sendChildLocationCheckIn(false).catch(() => {});
+    }, 60_000);
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [me.data?.id, me.data?.location_sharing_enabled]);
+
   useRealtime((e) => {
-    if (['message:new', 'friends:update', 'chat:update', 'chat:removed', 'class:update'].includes(e.type)) {
+    if (['message:new', 'friends:update', 'chat:update', 'chat:removed', 'class:update', 'location:toggle'].includes(e.type)) {
       setTick((t) => t + 1);
-      if (e.type === 'friends:update') me.reload();
+      if (e.type === 'friends:update' || e.type === 'location:toggle') me.reload();
       if (
         e.type === 'message:new' &&
         !getRegisteredPushToken() &&
@@ -101,7 +122,7 @@ export default function ChildHome({ onSignOut }: { onSignOut: () => void }) {
       {tab === 'chats' && <Chats me={me.data} usage={usage} usageError={usageError} tick={tick} onOpen={setOpen} />}
       {tab === 'friends' && <Friends me={me.data} tick={tick} />}
       {tab === 'learn' && <ChildLearn tick={tick} onOpen={setOpen} />}
-      {tab === 'help' && <Help onSignOut={onSignOut} />}
+      {tab === 'help' && <Help locationEnabled={!!me.data?.location_sharing_enabled} onSignOut={onSignOut} />}
       <TabBar
         tabs={[
           { key: 'chats', label: 'Chats', icon: 'chatbubbles' },
@@ -323,10 +344,11 @@ function Friends({ me, tick }: { me: ChildMe | null; tick: number }) {
   );
 }
 
-function Help({ onSignOut }: { onSignOut: () => void }) {
+function Help({ locationEnabled, onSignOut }: { locationEnabled: boolean; onSignOut: () => void }) {
   const [category, setCategory] = useState<'bullying' | 'grooming' | 'self-harm' | 'unsafe-person' | 'other'>('bullying');
   const [details, setDetails] = useState('');
   const [sent, setSent] = useState(false);
+  const [locMsg, setLocMsg] = useState<string | null>(null);
   const a = useAction();
   return (
     <View style={{ flex: 1 }}>
@@ -389,6 +411,30 @@ function Help({ onSignOut }: { onSignOut: () => void }) {
               })}
               style={{ marginTop: space(2) }}
             />
+          )}
+        </Card>
+        <Card>
+          <Label>Location check-in with your parent</Label>
+          {locationEnabled ? (
+            <>
+              <Body soft>Your parent turned on location check-ins. Only your verified parent or guardian can see where you check in — never friends or teachers.</Body>
+              {locMsg && <Body style={{ color: colors.good, fontWeight: '700', marginTop: space(2) }}>{locMsg}</Body>}
+              <Button
+                title="Share my location now"
+                kind="secondary"
+                icon="location-outline"
+                onPress={() =>
+                  a.run(async () => {
+                    const pt = await sendChildLocationCheckIn(true);
+                    if (!pt) throw new Error('Allow location permission on this phone so your parent can see your check-in.');
+                    setLocMsg(`Location sent to your parent${pt.label ? ` (${pt.label})` : ''}.`);
+                  })
+                }
+                style={{ marginTop: space(2) }}
+              />
+            </>
+          ) : (
+            <Body soft>Location sharing is off. Your parent can turn it on from Family if they want GPS check-ins.</Body>
           )}
         </Card>
         <Card>

@@ -3,6 +3,7 @@ import { Linking, Platform, Pressable, Share, Switch, Text, View } from 'react-n
 import { del, get, patch, post } from '../api/client';
 import { useLoad, useRealtime } from '../api/session';
 import { Avatar, Body, Button, Card, Empty, ErrorText, Field, Header, Label, Pill, Scroll, TabBar, useAction } from '../components/ui';
+import { buildMapUrl, type ChildLocationPoint } from '../lib/location';
 import { money, PARTNER_PLANS, PLANS, RENEWAL_REMINDER_DAYS, shortDate } from '../lib/plans';
 import { restorePurchases } from '../lib/billing';
 import { colors, space } from '../lib/theme';
@@ -16,7 +17,7 @@ export default function ParentHome({ me, reload, onSignOut }: { me: ParentMe; re
   const [tick, setTick] = useState(0);
   // Live updates: new alerts and friend requests refresh the screens.
   useRealtime((e) => {
-    if (e.type === 'alert:new' || e.type === 'approval:new') {
+    if (e.type === 'alert:new' || e.type === 'approval:new' || e.type === 'location:update') {
       reload();
       setTick((t) => t + 1);
     }
@@ -189,6 +190,7 @@ function Family({ me, reload, tick }: { me: ParentMe; reload: () => Promise<void
 
 function ChildCard({ child, reload, tick }: { child: ParentMe['children'][number]; reload: () => Promise<void>; tick: number }) {
   const ov = useLoad(() => get<any>(`/parent/children/${child.id}/overview`), [child.id, tick]);
+  const loc = useLoad(() => get<{ enabled: boolean; latest: ChildLocationPoint | null; history: ChildLocationPoint[] }>(`/parent/children/${child.id}/location`), [child.id, tick, child.location_sharing_enabled]);
   const holds = useLoad(() => get<any[]>(`/parent/children/${child.id}/holds`), [child.id, tick, child.holds_to_review, child.apologies_owed]);
   const confirm = useConfirmParent();
   const [code, setCode] = useState<string | null>(null);
@@ -290,6 +292,78 @@ function ChildCard({ child, reload, tick }: { child: ParentMe['children'][number
           <ChildControls child={child} reload={reload} />
         </View>
       )}
+      <View style={{ marginTop: space(4), padding: space(3), borderRadius: 12, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '800', color: colors.ink }}>GPS check-in (parent only)</Text>
+            <Body soft style={{ fontSize: 12 }}>
+              Updates while Peerpod is open on {child.first_name}&apos;s phone. Never shared with friends, teachers or anyone else.
+            </Body>
+          </View>
+          <Switch
+            value={!!(loc.data?.enabled ?? child.location_sharing_enabled)}
+            disabled={a.busy}
+            onValueChange={(v) => {
+              a.run(async () => {
+                await patch(`/parent/children/${child.id}`, { locationSharingEnabled: v });
+                await Promise.all([reload(), loc.reload()]);
+              });
+            }}
+            trackColor={{ true: colors.blue }}
+          />
+        </View>
+        {(loc.data?.enabled ?? child.location_sharing_enabled) && (
+          <View style={{ marginTop: space(3), gap: 6 }}>
+            {loc.data?.latest ? (
+              <>
+                <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 14 }}>
+                  📍 {loc.data.latest.label ?? `${loc.data.latest.lat.toFixed(5)}, ${loc.data.latest.lng.toFixed(5)}`}
+                </Text>
+                <Text style={{ color: colors.inkSoft, fontSize: 12 }}>
+                  Coordinates: {loc.data.latest.lat.toFixed(5)}, {loc.data.latest.lng.toFixed(5)}
+                  {loc.data.latest.accuracy_m ? ` (±${Math.round(loc.data.latest.accuracy_m)}m)` : ''} ·{' '}
+                  {new Date(loc.data.latest.recorded_at).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                  <Button
+                    title="Open on map"
+                    kind="secondary"
+                    icon="map-outline"
+                    onPress={() => Linking.openURL(buildMapUrl(loc.data!.latest!.lat, loc.data!.latest!.lng, `${child.first_name}'s check-in`))}
+                    style={{ flex: 1, paddingVertical: 9 }}
+                  />
+                  <Button
+                    title="Refresh"
+                    kind="ghost"
+                    onPress={() => loc.reload()}
+                    style={{ paddingVertical: 9, paddingHorizontal: 14 }}
+                  />
+                </View>
+                {loc.data.history.length > 0 && (
+                  <Pressable
+                    onPress={() =>
+                      a.run(async () => {
+                        await del(`/parent/children/${child.id}/location`);
+                        await loc.reload();
+                      })
+                    }
+                    style={{ marginTop: 4, alignSelf: 'flex-start' }}
+                  >
+                    <Text style={{ color: colors.inkSoft, fontSize: 12, fontWeight: '700' }}>Clear location history</Text>
+                  </Pressable>
+                )}
+              </>
+            ) : (
+              <View style={{ gap: 6 }}>
+                <Body soft style={{ fontSize: 13 }}>
+                  Waiting for {child.first_name}&apos;s phone to share a location check-in (updates when Peerpod is open and location permission is allowed).
+                </Body>
+                <Button title="Refresh" kind="ghost" onPress={() => loc.reload()} style={{ alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12 }} />
+              </View>
+            )}
+          </View>
+        )}
+      </View>
       <Button
         title={`Remove ${child.first_name}'s profile`}
         kind="danger"
@@ -496,6 +570,10 @@ function formatDataReport(data: any): string {
   lines.push('', `MESSAGES SENT BY CHILDREN (${data.messagesSentByChildren?.length ?? 0})`);
   for (const message of data.messagesSentByChildren ?? []) {
     lines.push(`• ${message.child_name ?? 'Child'} · ${new Date(message.created_at).toLocaleString('en-AU')} · ${message.state}: ${message.body ?? '[photo or empty message]'}`);
+  }
+  lines.push('', `GPS CHECK-INS (${data.childLocations?.length ?? 0})`);
+  for (const pt of data.childLocations ?? []) {
+    lines.push(`• ${pt.child_name ?? 'Child'} · ${new Date(pt.recorded_at).toLocaleString('en-AU')} · ${pt.label ?? `${pt.lat}, ${pt.lng}`}`);
   }
   const subscription = data.subscription;
   lines.push('', 'SUBSCRIPTION', subscription ? `${subscription.plan} · ${subscription.status} · until ${new Date(subscription.expires_at).toLocaleDateString('en-AU')}` : 'No subscription');

@@ -12,6 +12,7 @@ export async function runJobs() {
   const purged = await purgeOldMessages();
   await q(`DELETE FROM pairing_codes WHERE expires_at < now() - interval '1 day'`);
   await q(`DELETE FROM sessions WHERE expires_at < now()`);
+  await q(`DELETE FROM child_locations WHERE recorded_at < now() - interval '30 days'`);
   // Example messages in the new-words queue are only kept until the safety team decides, or 90 days.
   await q(`UPDATE new_terms SET example = NULL WHERE example IS NOT NULL AND (reviewed_at IS NOT NULL OR last_seen < now() - interval '90 days')`);
   const abandonedOrdersExpired = await expireAbandonedOrders();

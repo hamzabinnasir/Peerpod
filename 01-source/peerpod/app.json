@@ -66,6 +66,14 @@
           "microphonePermission": false
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Peerpod shares your location only with your verified parent or guardian when they turn it on.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ],
       "expo-secure-store",
       [
         "expo-local-authentication",

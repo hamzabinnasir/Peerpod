@@ -116,7 +116,7 @@ children.get(
   auth,
   h(async (req) => {
     const c = await one(
-      `SELECT c.id, c.first_name, c.avatar, c.invite_code, c.status, c.quiet_from, c.quiet_to, c.daily_limit_mins, c.parent_id FROM children c WHERE c.id = $1`,
+      `SELECT c.id, c.first_name, c.avatar, c.invite_code, c.status, c.quiet_from, c.quiet_to, c.daily_limit_mins, c.location_sharing_enabled, c.parent_id FROM children c WHERE c.id = $1`,
       [me(req)],
     );
     if (!c) throw notFound();
@@ -125,6 +125,38 @@ children.get(
     const usage = await getDailyUsage(me(req));
     delete c.parent_id;
     return { ...c, planActive, hold: hold?.kind ?? null, usage };
+  }),
+);
+
+// Share child's current GPS check-in with their verified parent/guardian only.
+children.post(
+  '/location',
+  auth,
+  rateLimit(120, 60 * 60_000),
+  h(async (req) => {
+    const b = parse(
+      z.object({
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+        accuracyM: z.number().min(0).max(50_000).nullable().optional(),
+        label: z.string().trim().max(160).nullable().optional(),
+      }),
+      req.body,
+    );
+    const c = await one<{ parent_id: string; location_sharing_enabled: boolean }>(
+      `SELECT parent_id, location_sharing_enabled FROM children WHERE id = $1`,
+      [me(req)],
+    );
+    if (!c) throw notFound();
+    if (!c.location_sharing_enabled) {
+      throw forbidden('Location sharing with your parent is turned off.');
+    }
+    const row = await one(
+      `INSERT INTO child_locations (child_id, lat, lng, accuracy_m, label) VALUES ($1,$2,$3,$4,$5) RETURNING id, lat, lng, accuracy_m, label, recorded_at`,
+      [me(req), b.lat, b.lng, b.accuracyM ?? null, b.label || null],
+    );
+    publish([c.parent_id], { type: 'location:update', childId: me(req) });
+    return row;
   }),
 );
 
